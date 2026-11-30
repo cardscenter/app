@@ -185,7 +185,7 @@ export function renderBulkCustomerEmail(d: BulkRequestInput, calc: BulkCalc, loc
   // 1. kop: witte pil met logo + zwarte pil
   const kop = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="background:#ffffff; border-radius:100px;"><tr>
     <td style="padding:12px 14px 12px 26px;"><a href="${base}/" target="_blank" style="display:inline-block;"><img src="${img}/cc-mail-logo.png" width="126" height="38" alt="Cards Center" style="display:block; width:126px; height:auto; font-family:Arial, sans-serif; font-size:18px; font-weight:bold; color:${C.ink};"></a></td>
-    <td align="right" style="padding:10px 12px 10px 0;"><span style="display:inline-block; padding:11px 22px; border-radius:100px; background:${C.black}; font-family:${ANTON}; font-size:20px; line-height:1; font-weight:700; text-transform:uppercase; color:${C.yellow};">${t.badge}</span></td>
+    <td align="right" style="padding:10px 12px 10px 0;"><span style="display:inline-block; padding:11px 22px; border-radius:100px; background-color:#b8192a; background-image:linear-gradient(135deg, #8c1420 0%, #b8192a 55%, #e2232f 100%); font-family:${ANTON}; font-size:20px; line-height:1; font-weight:700; text-transform:uppercase; color:#ffffff;">${t.badge}</span></td>
   </tr></table>`;
 
   // 2. groen paneel: bevestiging + bedrag + knop
