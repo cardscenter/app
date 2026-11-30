@@ -136,7 +136,7 @@ export function cleanIban(iban: string) {
 
 const g2 = globalThis as unknown as { __bulkRate?: Map<string, number[]> };
 function hits(key: string, windowMs: number, max: number): boolean {
-  const map = (g2.__bulkRate ??= new Map());
+  const map = (g2.__bulkRate ??= new Map<string, number[]>());
   const now = Date.now();
   const list = (map.get(key) || []).filter((t) => now - t < windowMs);
   if (list.length >= max) { map.set(key, list); return false; }

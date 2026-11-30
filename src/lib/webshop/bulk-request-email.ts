@@ -47,7 +47,7 @@ const T = {
     noteLabel: "Schrijf op het briefje",
     stepsTitle: "Zo gaat het verder",
     steps: [
-      ["Sorteer en bundel", "Maak per categorie stapels van maximaal 100 kaarten in plastic zakjes en schrijf op elk zakje wat erin zit, bijvoorbeeld 100x R. Geen elastiekjes, die beschadigen de kaarten."],
+      ["Sorteer en bundel", "Doe Rares, Holo's, Reverse Holo's en hoger per soort in stapels van maximaal 100 in plastic zakjes en schrijf op elk zakje wat erin zit, bijvoorbeeld 100x H. Common en Uncommon hoeven niet per 100 in een zakje. Geen elastiekjes, die beschadigen de kaarten."],
       ["Pak in en verstuur", "Gebruik een stevige doos en vul lege ruimte op. Vul bij het verzendlabel {email} in, dan krijgen wij de Track & Trace-code ook."],
       ["Wij tellen na en betalen uit", "Binnen 48 uur na ontvangst staat het geld op je rekening of krijg je je tegoedbon per mail."],
     ] as Step[],
@@ -78,7 +78,7 @@ const T = {
     noteLabel: "Write on the note",
     stepsTitle: "What happens next",
     steps: [
-      ["Sort and bundle", "Make stacks of at most 100 cards per category in plastic bags and write on each bag what is inside, for example 100x R. No rubber bands, they damage the cards."],
+      ["Sort and bundle", "Put Rares, Holos, Reverse Holos and higher per type in stacks of at most 100 in plastic bags and write on each bag what is inside, for example 100x H. Common and Uncommon do not need to be bagged per 100. No rubber bands, they damage the cards."],
       ["Pack and ship", "Use a sturdy box and fill empty space. Enter {email} on the shipping label, so we receive the Track & Trace code too."],
       ["We count and pay out", "Within 48 hours after arrival the money is in your account or you receive your store credit by email."],
     ] as Step[],
@@ -109,7 +109,7 @@ const T = {
     noteLabel: "Schreib auf den Zettel",
     stepsTitle: "So geht es weiter",
     steps: [
-      ["Sortieren und bündeln", "Mach pro Kategorie Stapel von höchstens 100 Karten in Plastiktüten und schreib auf jede Tüte, was drin ist, zum Beispiel 100x R. Keine Gummibänder, die beschädigen die Karten."],
+      ["Sortieren und bündeln", "Pack Rares, Holos, Reverse Holos und höher nach Sorte in Stapeln von höchstens 100 in Plastiktüten und schreib auf jede Tüte, was drin ist, zum Beispiel 100x H. Common und Uncommon müssen nicht in 100er-Tüten. Keine Gummibänder, die beschädigen die Karten."],
       ["Einpacken und verschicken", "Nimm einen stabilen Karton und füll leere Stellen auf. Gib beim Versandetikett {email} an, dann bekommen wir die Sendungsnummer auch."],
       ["Wir zählen nach und zahlen aus", "Innerhalb von 48 Stunden nach Eingang ist das Geld auf deinem Konto oder du bekommst deinen Gutschein per Mail."],
     ] as Step[],
