@@ -22,6 +22,8 @@ interface SendEmailArgs {
   text: string;
   /** Extra SMTP-headers, bv. List-Unsubscribe (Fase 16). */
   headers?: Record<string, string>;
+  /** Antwoordadres voor deze ene mail (wint van EMAIL_REPLY_TO), bv. de klant bij een interne melding. */
+  replyTo?: string;
 }
 
 interface SendEmailResult {
@@ -56,7 +58,7 @@ export async function sendEmail(args: SendEmailArgs): Promise<SendEmailResult> {
     }
     // Optioneel reply-adres (Fase 16): noreply@ als afzender, maar replies
     // komen binnen op bv. info@cards-center.eu zonder mailbox op het domein.
-    const replyTo = process.env.EMAIL_REPLY_TO;
+    const replyTo = args.replyTo || process.env.EMAIL_REPLY_TO;
     const { data, error } = await getResendClient().emails.send({
       from,
       to: args.to,
@@ -82,7 +84,7 @@ export async function sendEmail(args: SendEmailArgs): Promise<SendEmailResult> {
   // de dev-server output. Geen e-mail wordt daadwerkelijk verstuurd.
   const separator = "─".repeat(60);
   console.log(
-    `\n📧 [EMAIL MOCK]\n${separator}\nTo:      ${args.to}\nSubject: ${args.subject}\n${separator}\n${args.text}\n${separator}\n`,
+    `\n📧 [EMAIL MOCK]\n${separator}\nTo:      ${args.to}${args.replyTo ? `\nReply-To: ${args.replyTo}` : ""}\nSubject: ${args.subject}\n${separator}\n${args.text}\n${separator}\n`,
   );
   return { mocked: true };
 }
