@@ -315,11 +315,14 @@ async function startOnlinePayment(args: { orderId: string; amount: number; numbe
       metadata: { orderId: args.orderId },
       locale: args.locale,
     });
+    // De simulatiepagina (zonder Mollie-key) herkent een gast alleen aan het accessToken in ?t=; zonder dat gaf
+    // betalen een 404 voor wie niet ingelogd is. Bewaard op de betaling, zodat opnieuw betalen dezelfde link krijgt.
+    const checkoutUrl = created.provider === "FAKE" ? `${created.checkoutUrl}?t=${encodeURIComponent(args.accessToken)}` : created.checkoutUrl;
     await prisma.payment.update({
       where: { id: payment.id },
-      data: { provider: created.provider, providerPaymentId: created.providerPaymentId, checkoutUrl: created.checkoutUrl, status: mapProviderStatus(created.status) },
+      data: { provider: created.provider, providerPaymentId: created.providerPaymentId, checkoutUrl, status: mapProviderStatus(created.status) },
     });
-    return { checkoutUrl: created.checkoutUrl };
+    return { checkoutUrl };
   } catch (err) {
     console.error("[food] betaling aanmaken mislukt", err);
     await prisma.payment.update({ where: { id: payment.id }, data: { status: "FAILED", failedAt: new Date() } }).catch(() => {});

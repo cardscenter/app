@@ -6,10 +6,10 @@
  *
  * Prijzen zijn placeholders (zie de spec), dranken zijn vastgesteld.
  *
- * Menu van december 2026 (Youri, MENU_VERSION 2): 2 burgers (smashburger en
- * cheeseburger), 2 loaded fries (pulled pork als zomerspecial, Parmezaan met
+ * Menu van december 2026 (Youri, MENU_VERSION 3): 3 burgers (smashburger,
+ * cheeseburger en vega burger), 2 loaded fries (pulled pork als zomerspecial, Parmezaan met
  * truffelmayo), friet klein/middel/groot, broodjes (frikandel, kroket,
- * saucijzenbroodje, kaasbroodje), nacho's met toppings die je uit kunt zetten,
+ * kaassoufflé, saucijzenbroodje, kaasbroodje), nacho's met toppings die je uit kunt zetten,
  * 2 tosti's, en de sauzen mayo, ketchup, curry, speciaal en mosterd (alleen bij
  * het broodje kroket). Bestaande databases krijgen dit via de menu-sync in
  * menu-server.ts; wat eraf is gaat op "uit" (niet gewist, oude bestellingen
@@ -79,16 +79,16 @@ export const DEFAULT_CATEGORIES: Array<{ key: string; code: string; name: string
 ];
 
 /** Versie van het standaardmenu. Hoger dan de versie in de DB (AppConfig menu.version) = de sync in menu-server.ts draait. */
-export const MENU_VERSION = 2;
+export const MENU_VERSION = 3;
 /** Gerechten die bij de sync van deze versie opnieuw uit DEFAULT_ITEMS komen (naam, tekst, prijs, ingrediënten). */
 export const MENU_UPDATED_IDS = [
-  "classic", "smash", "lf-pork", "lf-truffel", "friet-k", "friet-m", "friet-g",
+  "classic", "smash", "veggie", "lf-pork", "lf-truffel", "friet-k", "friet-m", "friet-g",
   // nieuw in deze versie (een oudere seed kan sommige id's al hebben, bv. broodje-frikandel onder snacks)
-  "broodje-frikandel", "broodje-kroket", "saucijzenbroodje", "kaasbroodje", "nachos", "tosti-hamkaas", "tosti-caprese", "saus-mosterd",
+  "broodje-frikandel", "broodje-kroket", "broodje-kaassouffle", "saucijzenbroodje", "kaasbroodje", "nachos", "tosti-hamkaas", "tosti-caprese", "saus-mosterd",
 ];
 /** Van de kaart gehaald (gaan op uit, worden niet gewist). */
 export const MENU_RETIRED_IDS = [
-  "bacon", "chicken", "veggie", "lf-bacon",
+  "bacon", "chicken", "lf-bacon",
   "nuggets", "tenders", "mozza", "uienringen", "vlammetjes", "bitter", "loempia", "box",
   "saus-bbq", "saus-chili", "saus-knoflook", "saus-joppie", "saus-sate", "saus-andalouse", "saus-truffel", "saus-samurai",
 ];
@@ -125,6 +125,8 @@ export const DEFAULT_ITEMS: MenuItemSeed[] = [
   { id: "smash", cat: "burgers", art: "burger", img: F("smash"), price: 7.95, flow: "burger", name: I("Smashburger", "Smashburger"), d: I("Een smashed patty met smashsaus, augurk en ui. Simpel en goed.", "One smashed patty with smash sauce, pickles and onion. Simple and good."), al: [...BUN, "mosterd"], ing: [I("Smashsaus", "Smash sauce"), I("Augurk", "Pickles"), I("Ui", "Onion")] },
   { id: "classic", cat: "burgers", art: "burger", img: F("classic"), price: 8.5, flow: "burger", name: I("Cheeseburger", "Cheeseburger"), d: I("Een smashed patty met cheddar, augurk, ui, ketchup en mosterd.", "One smashed patty with cheddar, pickles, onion, ketchup and mustard."), al: [...BUN, "mosterd"], ing: [I("Cheddar", "Cheddar"), I("Augurk", "Pickles"), I("Ui", "Onion"), I("Ketchup", "Ketchup"), I("Mosterd", "Mustard")] },
 
+  { id: "veggie", cat: "burgers", art: "burger", img: F("veggie"), price: 8.5, flow: "burger", veg: true, name: I("Vega burger", "Veggie burger"), d: I("Vegetarische burger met cheddar, sla, tomaat en burgersaus.", "Vegetarian patty with cheddar, lettuce, tomato and burger sauce."), al: [...BUN, "mosterd", "soja"], ing: [I("Cheddar", "Cheddar"), I("Sla", "Lettuce"), I("Tomaat", "Tomato"), I("Burgersaus", "Burger sauce")] },
+
   { id: "friet-k", cat: "friet", art: "fries", img: F("friet"), price: 3.0, flow: "fries", veg: true, al: [], name: I("Friet klein", "Fries, small"), d: I("Verse friet, krokant gebakken. Kleine portie, met een saus naar keuze.", "Fresh fries, fried crisp. Small portion, with a sauce of your choice.") },
   { id: "friet-m", cat: "friet", art: "fries", img: F("friet"), price: 3.5, flow: "fries", veg: true, al: [], name: I("Friet middel", "Fries, medium"), d: I("Verse friet, krokant gebakken. Normale portie, met een saus naar keuze.", "Fresh fries, fried crisp. Regular portion, with a sauce of your choice.") },
   { id: "friet-g", cat: "friet", art: "fries", img: F("friet"), price: 4.0, flow: "fries", veg: true, al: [], name: I("Friet groot", "Fries, large"), d: I("Verse friet, krokant gebakken. Ruime portie, met een saus naar keuze.", "Fresh fries, fried crisp. Generous portion, with a sauce of your choice.") },
@@ -134,6 +136,7 @@ export const DEFAULT_ITEMS: MenuItemSeed[] = [
 
   { id: "broodje-frikandel", cat: "broodjes", art: "broodje", price: 3.5, flow: "snack", al: ["gluten", "soja", "selderij"], name: I("Broodje frikandel", "Frikandel roll"), d: I("Frikandel in een zacht broodje, met een saus naar keuze.", "Frikandel in a soft roll, with a sauce of your choice.") },
   { id: "broodje-kroket", cat: "broodjes", art: "broodje", price: 3.5, flow: "snack", al: ["gluten", "melk", "soja", "selderij"], name: I("Broodje kroket", "Croquette roll"), d: I("Rundvleeskroket in een zacht broodje, met mosterd of een andere saus naar keuze.", "Beef croquette in a soft roll, with mustard or another sauce of your choice.") },
+  { id: "broodje-kaassouffle", cat: "broodjes", art: "broodje", price: 3.5, flow: "snack", veg: true, al: ["gluten", "melk", "ei"], name: I("Broodje kaassoufflé", "Cheese soufflé roll"), d: I("Kaassoufflé in een zacht broodje, met een saus naar keuze. Vegetarisch.", "Cheese soufflé in a soft roll, with a sauce of your choice. Vegetarian.") },
   { id: "saucijzenbroodje", cat: "broodjes", art: "pastry", price: 2.5, al: ["gluten", "melk", "selderij"], name: I("Saucijzenbroodje", "Sausage roll"), d: I("Bladerdeeg met gekruid gehakt, warm uit de oven.", "Puff pastry with seasoned minced meat, warm from the oven.") },
   { id: "kaasbroodje", cat: "broodjes", art: "pastry", price: 2.25, veg: true, al: ["gluten", "melk", "ei"], name: I("Kaasbroodje", "Cheese roll"), d: I("Bladerdeeg met warme kaas, uit de oven.", "Puff pastry with warm cheese, from the oven.") },
 

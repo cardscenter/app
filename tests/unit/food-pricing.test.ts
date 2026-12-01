@@ -123,19 +123,22 @@ describe("regels", () => {
 
   it("collector-nummers", () => {
     const nos = collectorNumbers(DEFAULT_ITEMS.map((i) => ({ id: i.id, category: i.cat })), DEFAULT_CATEGORIES);
-    expect(nos.smash).toBe("B·001/002");
-    expect(nos.classic).toBe("B·002/002");
+    expect(nos.smash).toBe("B·001/003");
+    expect(nos.classic).toBe("B·002/003");
+    expect(nos.veggie).toBe("B·003/003");
     expect(nos["monster-nitro"]).toBe("D·018/018");
   });
 });
 
 describe("menu december 2026", () => {
-  it("de kaart: 2 burgers, 2 loaded, 3 friet, 4 broodjes, nacho's, 2 tosti's en 5 sauzen; geen losse snacks", () => {
+  it("de kaart: 3 burgers (een vega), 2 loaded, 3 friet, 5 broodjes, nacho's, 2 tosti's en 5 sauzen; geen losse snacks", () => {
     const count = (cat: string) => DEFAULT_ITEMS.filter((i) => i.cat === cat).length;
-    expect(count("burgers")).toBe(2);
+    expect(count("burgers")).toBe(3);
+    expect(DEFAULT_ITEMS.filter((i) => i.cat === "burgers" && i.veg).map((i) => i.id)).toEqual(["veggie"]);
     expect(count("loaded")).toBe(2);
     expect(count("friet")).toBe(3);
-    expect(count("broodjes")).toBe(4);
+    expect(count("broodjes")).toBe(5);
+    expect(DEFAULT_ITEMS.find((i) => i.id === "broodje-kaassouffle")?.veg).toBe(true);
     expect(count("nachos")).toBe(1);
     expect(count("tosti")).toBe(2);
     expect(count("snacks")).toBe(0);
