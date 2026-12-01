@@ -436,7 +436,7 @@ export function BestelApp({ locale, menu, waitMinutes: waitInitial, entry }: Pro
                 <section key={c.key} data-cat-sec={c.key} className={`px-4 pt-5 ${k === menu.categories.length - 1 ? "min-h-[70vh]" : ""}`}>
                   <div className="mb-3 flex items-baseline justify-between">
                     <h2 className="text-xl font-bold">{lang === "nl" ? c.name : c.nameEn}</h2>
-                    <span className="text-xs text-[var(--ink-3)]">{list.length} items</span>
+                    <span className="text-xs text-[var(--ink-3)]">{list.length === 1 ? t("items1") : t("itemsN", { n: list.length })}</span>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {list.map((it) => (

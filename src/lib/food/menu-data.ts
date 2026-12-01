@@ -81,7 +81,11 @@ export const DEFAULT_CATEGORIES: Array<{ key: string; code: string; name: string
 /** Versie van het standaardmenu. Hoger dan de versie in de DB (AppConfig menu.version) = de sync in menu-server.ts draait. */
 export const MENU_VERSION = 2;
 /** Gerechten die bij de sync van deze versie opnieuw uit DEFAULT_ITEMS komen (naam, tekst, prijs, ingrediënten). */
-export const MENU_UPDATED_IDS = ["classic", "smash", "lf-pork", "lf-truffel", "friet-k", "friet-m", "friet-g"];
+export const MENU_UPDATED_IDS = [
+  "classic", "smash", "lf-pork", "lf-truffel", "friet-k", "friet-m", "friet-g",
+  // nieuw in deze versie (een oudere seed kan sommige id's al hebben, bv. broodje-frikandel onder snacks)
+  "broodje-frikandel", "broodje-kroket", "saucijzenbroodje", "kaasbroodje", "nachos", "tosti-hamkaas", "tosti-caprese", "saus-mosterd",
+];
 /** Van de kaart gehaald (gaan op uit, worden niet gewist). */
 export const MENU_RETIRED_IDS = [
   "bacon", "chicken", "veggie", "lf-bacon",
