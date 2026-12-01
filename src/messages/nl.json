@@ -3562,6 +3562,7 @@
     "navMenu": "Menu & kortingscodes",
     "navKitchen": "Keuken & bar",
     "navQrCodes": "QR-codes tafels",
+    "navFloorPlan": "Plattegrond winkel",
     "navLeague": "League",
     "navNews": "Nieuws",
     "navTestimonials": "Ervaringen",
@@ -3991,6 +3992,10 @@
     "paidWithPoints": "Betaald met spaarpunten"
   },
   "community": {
+    "shop3dLink": "Kijk binnen in 3D",
+    "shop3dMeta": "Loop in 3D door de winkel van Cards Center in Hulst: de winkel, de speelruimte, de bar en de eethoek.",
+    "shop3dTitle": "Kijk binnen in onze winkel.",
+    "shop3dIntro": "Draai rond, kies een ruimte of loop zelf door de winkel. Of start de rondleiding en kijk mee langs de winkel, de speeltafels en de eethoek.",
     "leagueTitle": "League",
     "leagueMeta": "De ranglijst van de Cards Center-league in Hulst, badges en stempelkaart.",
     "leagueIntro": "Speel mee op onze league-avonden en toernooien, verzamel punten en klim op de ranglijst. Staff voert de uitslagen in na elk event.",

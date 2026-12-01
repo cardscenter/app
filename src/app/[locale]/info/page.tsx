@@ -142,6 +142,9 @@ export default async function InfoPage({ params }: { params: Promise<{ locale: s
             <CtaButton href="/bestellen?modus=bar" variant="ghost">
               {t("orderFood")}
             </CtaButton>
+            <CtaButton href="/binnenkijken" variant="ghost">
+              {t("shop3dLink")}
+            </CtaButton>
           </div>
         }
       />

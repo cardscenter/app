@@ -1,0 +1,6 @@
+Texturen van Poly Haven (polyhaven.com), CC0 (publiek domein), verkleind naar webp:
+- floor-*: laminate_floor_02
+- wall-normal, wall-rough: plastered_wall_04 (alleen reliëf en glans)
+- street-*: herringbone_pavement (rood getint: de Dubbele Poort heeft rode klinkers in visgraat)
+- brick-*: brick_wall_006 (de gevel)
+- roof-*: grey_roof_tiles (het dak)

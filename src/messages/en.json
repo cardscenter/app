@@ -3562,6 +3562,7 @@
     "navMenu": "Menu & discount codes",
     "navKitchen": "Kitchen & bar",
     "navQrCodes": "Table QR codes",
+    "navFloorPlan": "Shop floor plan",
     "navLeague": "League",
     "navNews": "News",
     "navTestimonials": "Testimonials",
@@ -3991,6 +3992,10 @@
     "paidWithPoints": "Paid with points"
   },
   "community": {
+    "shop3dLink": "Look inside in 3D",
+    "shop3dMeta": "Walk through the Cards Center shop in Hulst in 3D: the shop, the play area, the bar and the dining area.",
+    "shop3dTitle": "Take a look inside.",
+    "shop3dIntro": "Spin the model, pick a room or walk through the shop yourself. Or start the tour and see the shop, the play tables and the dining area.",
     "leagueTitle": "League",
     "leagueMeta": "Standings of the Cards Center league in Hulst, badges and stamp card.",
     "leagueIntro": "Play our league nights and tournaments, collect points and climb the standings. Staff enters results after every event.",
