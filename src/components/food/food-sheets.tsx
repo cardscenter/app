@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
 import type { MenuItemView } from "@/lib/food/menu-server";
-import { ALLERGENS, DEAL, SAUCE_ML } from "@/lib/food/menu-data";
+import { ALLERGENS, DEAL, SAUCE_ML, sauceAllowedFor } from "@/lib/food/menu-data";
 import { comboPrice, formatEuro, type ItemLookup } from "@/lib/food/pricing";
 import type { MenuData, Sheet, SheetCombo, SheetCustom, FoodSession } from "./food-types";
 import { ArtSvg, ItemArt, ItemPic } from "./menu-art";
@@ -202,7 +202,7 @@ export function FoodSheets(p: Props) {
           </>
         );
       } else if (step === "sauce") {
-        const sauces = p.menu.items.filter((x) => x.category === "sauzen");
+        const sauces = p.menu.items.filter((x) => x.category === "sauzen" && sauceAllowedFor(x.id, s.id));
         body = (
           <>
             <Head it={it} title={t("sauceTitle")} sub={t("sauceSub", { ml: SAUCE_ML })} />

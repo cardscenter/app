@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import { DEFAULT_CATEGORIES, DEFAULT_CODES, DEFAULT_ITEMS, WAIT_DEFAULT, WAIT_OPTIONS, type FlowKey } from "./menu-data";
+import { DEFAULT_CATEGORIES, DEFAULT_CODES, DEFAULT_ITEMS, MENU_RETIRED_IDS, MENU_UPDATED_IDS, MENU_VERSION, WAIT_DEFAULT, WAIT_OPTIONS, type FlowKey, type MenuItemSeed } from "./menu-data";
 import { collectorNumbers, type PricedItem } from "./pricing";
 
 /**
@@ -47,41 +47,78 @@ export interface MenuView {
   byId: Record<string, MenuItemView>;
 }
 
+/** De velden van een gerecht uit de seed (zonder id en categorie). */
+function itemFields(it: MenuItemSeed, i: number) {
+  return {
+    name: it.name.nl,
+    nameEn: it.name.en,
+    description: it.d.nl,
+    descriptionEn: it.d.en,
+    price: it.price,
+    flow: it.flow ?? null,
+    veg: !!it.veg,
+    spice: it.spice ?? null,
+    tag: it.tag?.nl ?? null,
+    tagEn: it.tag?.en ?? null,
+    image: it.img ?? null,
+    art: it.art,
+    color: it.c ?? null,
+    allergens: JSON.stringify(it.al),
+    ingredients: it.ing ? JSON.stringify(it.ing) : null,
+    sortOrder: i,
+  };
+}
+
+const VERSION_KEY = "menu.version";
+
+/**
+ * Brengt een bestaande database naar de menuversie in de code (MENU_VERSION), één keer per versie:
+ * - categorieën: nieuwe erbij, bestaande krijgen naam, letter, volgorde en aan/uit uit de seed;
+ * - gerechten: nieuwe erbij; die in MENU_UPDATED_IDS krijgen de inhoud en prijs uit de seed (ze zijn
+ *   veranderd van gerecht); de rest houdt zijn prijs en aan/uit (zelf aangepast in het admin) en krijgt
+ *   alleen de nieuwe volgorde;
+ * - MENU_RETIRED_IDS gaan op uit (niet wissen: oude bestellingen verwijzen ernaar).
+ * Daarna staat de versie in AppConfig, zodat dit niet nog eens draait en latere admin-aanpassingen blijven.
+ */
+async function syncMenuVersion(): Promise<void> {
+  const row = await prisma.appConfig.findUnique({ where: { key: VERSION_KEY } });
+  let current = 1;
+  if (row) {
+    try { current = Number(JSON.parse(row.value)) || 1; } catch { current = 1; }
+  }
+  if (current >= MENU_VERSION) return;
+  for (const [i, c] of DEFAULT_CATEGORIES.entries()) {
+    const data = { name: c.name, nameEn: c.nameEn, code: c.code, sortOrder: i * 10, enabled: c.enabled ?? true };
+    await prisma.menuCategory.upsert({ where: { key: c.key }, create: { key: c.key, ...data }, update: data });
+  }
+  for (const [i, it] of DEFAULT_ITEMS.entries()) {
+    const fields = itemFields(it, i);
+    await prisma.menuItem.upsert({
+      where: { id: it.id },
+      create: { id: it.id, categoryKey: it.cat, ...fields },
+      update: MENU_UPDATED_IDS.includes(it.id) ? { categoryKey: it.cat, ...fields, enabled: true } : { sortOrder: i },
+    });
+  }
+  await prisma.menuItem.updateMany({ where: { id: { in: MENU_RETIRED_IDS } }, data: { enabled: false } });
+  const value = JSON.stringify(MENU_VERSION);
+  await prisma.appConfig.upsert({ where: { key: VERSION_KEY }, create: { key: VERSION_KEY, value }, update: { value } });
+  invalidateMenuCache();
+}
+
 let seeded = false;
 export async function ensureMenu(): Promise<void> {
   if (seeded) return;
   const count = await prisma.menuCategory.count();
   if (count === 0) {
     for (const [i, c] of DEFAULT_CATEGORIES.entries()) {
-      await prisma.menuCategory.upsert({ where: { key: c.key }, create: { ...c, sortOrder: i * 10 }, update: {} });
+      const { enabled, ...rest } = c;
+      await prisma.menuCategory.upsert({ where: { key: c.key }, create: { ...rest, enabled: enabled ?? true, sortOrder: i * 10 }, update: {} });
     }
     for (const [i, it] of DEFAULT_ITEMS.entries()) {
-      await prisma.menuItem.upsert({
-        where: { id: it.id },
-        create: {
-          id: it.id,
-          categoryKey: it.cat,
-          name: it.name.nl,
-          nameEn: it.name.en,
-          description: it.d.nl,
-          descriptionEn: it.d.en,
-          price: it.price,
-          flow: it.flow ?? null,
-          veg: !!it.veg,
-          spice: it.spice ?? null,
-          tag: it.tag?.nl ?? null,
-          tagEn: it.tag?.en ?? null,
-          image: it.img ?? null,
-          art: it.art,
-          color: it.c ?? null,
-          allergens: JSON.stringify(it.al),
-          ingredients: it.ing ? JSON.stringify(it.ing) : null,
-          sortOrder: i,
-        },
-        update: {},
-      });
+      await prisma.menuItem.upsert({ where: { id: it.id }, create: { id: it.id, categoryKey: it.cat, ...itemFields(it, i) }, update: {} });
     }
   }
+  await syncMenuVersion();
   const codes = await prisma.discountCode.count();
   if (codes === 0) {
     for (const c of DEFAULT_CODES) await prisma.discountCode.upsert({ where: { code: c.code }, create: c, update: {} });

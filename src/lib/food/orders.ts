@@ -556,7 +556,7 @@ export async function createDemoOrder(): Promise<OrderView> {
     { id: pick(sauces).id, qty: 1, removed: [], g, role: "sauce" },
     { id: pick(drinks).id, qty: 1, removed: [], g, role: "drink" },
   ];
-  if (Math.random() < 0.5) lines.push({ id: "nuggets", qty: 1, removed: [], g: null, role: null });
+  if (Math.random() < 0.5) lines.push({ id: pick(["broodje-frikandel", "saucijzenbroodje", "nachos", "tosti-hamkaas"]), qty: 1, removed: [], g: null, role: null });
   const bar = Math.random() < 0.35;
   const atBar = Math.random() < 0.3;
   const r = await placeOrder({

@@ -22,7 +22,7 @@ import {
   type BasketLine,
   type PricedItem,
 } from "@/lib/food/pricing";
-import { DEFAULT_ITEMS, DEFAULT_CATEGORIES } from "@/lib/food/menu-data";
+import { DEFAULT_ITEMS, DEFAULT_CATEGORIES, MENU_RETIRED_IDS, MENU_UPDATED_IDS, sauceAllowedFor } from "@/lib/food/menu-data";
 
 const ITEMS: Record<string, PricedItem> = Object.fromEntries(
   DEFAULT_ITEMS.map((i) => [i.id, { id: i.id, price: i.price, category: i.cat, flow: i.flow ?? null, ingredientCount: i.ing?.length ?? 0 }]),
@@ -33,13 +33,13 @@ const nextG = () => `g${++seq}`;
 
 describe("menuvoordeel", () => {
   it("burger + friet + saus + drankje: friet -1,00, eerste saus gratis, drankje -0,50", () => {
-    const b = addCombo([], { id: "bacon", removed: [], fries: "friet-g", sauces: ["saus-speciaal", "saus-curry"], drink: "fanta" }, nextG);
+    const b = addCombo([], { id: "classic", removed: [], fries: "friet-g", sauces: ["saus-speciaal", "saus-curry"], drink: "fanta" }, nextG);
     expect(b).toHaveLength(5);
-    // 9.95 + (4.00-1.00) + 0 (speciaal gratis) + 0.40 + (2.00-0.50) = 14.85
-    expect(basketTotal(b, item)).toBe(14.85);
+    // 8.50 + (4.00-1.00) + 0 (speciaal gratis) + 0.40 + (2.00-0.50) = 13.40
+    expect(basketTotal(b, item)).toBe(13.4);
     expect(basketSavings(b, item)).toBe(2.0); // 1.00 + 0.50 (speciaal) + 0.50
     expect(basketCount(b)).toBe(1);
-    expect(comboPrice({ id: "bacon", fries: "friet-g", sauces: ["saus-speciaal", "saus-curry"], drink: "fanta" }, item)).toBe(14.85);
+    expect(comboPrice({ id: "classic", fries: "friet-g", sauces: ["saus-speciaal", "saus-curry"], drink: "fanta" }, item)).toBe(13.4);
   });
 
   it("zonder onderdelen wordt een combo een los item, identieke regels voegen samen", () => {
@@ -57,7 +57,7 @@ describe("menuvoordeel", () => {
     let b = addCombo([], { id: "smash", removed: [], fries: "friet-k", sauces: [], drink: "cola" }, nextG);
     b = changeQty(b, 0, 1);
     expect(b.every((l) => l.qty === 2)).toBe(true);
-    expect(basketTotal(b, item)).toBe(round(2 * (11.5 + 2.0 + 1.5)));
+    expect(basketTotal(b, item)).toBe(round(2 * (7.95 + 2.0 + 1.5)));
     b = removeLine(b, 2); // drankje weg
     expect(b).toHaveLength(2);
     b = removeLine(b, 1); // friet weg → main los
@@ -81,7 +81,7 @@ describe("regels", () => {
     const b = addLooseLine(addLooseLine([], "cola"), "saus-mayo");
     expect(hasFood(b, item)).toBe(false);
     expect(drinksOnly(b, item)).toBe(true);
-    expect(drinksOnly(addLooseLine(b, "nuggets"), item)).toBe(false);
+    expect(drinksOnly(addLooseLine(b, "broodje-frikandel"), item)).toBe(false);
     expect(drinksOnly([], item)).toBe(false);
   });
 
@@ -100,13 +100,13 @@ describe("regels", () => {
     expect(stepsFor("loaded", all)).toEqual(["drink"]);
     expect(stepsFor(null, all)).toEqual([]);
     const steps = stepsFor("burger", all);
-    expect(nextStepIndex({ id: "bacon", fries: null }, "burger", steps, 0)).toBe(2);
-    expect(nextStepIndex({ id: "bacon", fries: "friet-k" }, "burger", steps, 0)).toBe(1);
+    expect(nextStepIndex({ id: "classic", fries: null }, "burger", steps, 0)).toBe(2);
+    expect(nextStepIndex({ id: "classic", fries: "friet-k" }, "burger", steps, 0)).toBe(1);
   });
 
   it("sanitizeBasket: onbekende items weg, groep zonder main wordt los, aantallen begrensd", () => {
     const raw = [
-      { id: "bacon", qty: 1, removed: [0, 99, -1, 0], g: "g1", role: "main" },
+      { id: "classic", qty: 1, removed: [0, 99, -1, 0], g: "g1", role: "main" },
       { id: "friet-k", qty: 50, removed: [], g: "g1", role: "fries" },
       { id: "weg", qty: 1, removed: [], g: null, role: null },
       { id: "fanta", qty: 1, removed: [], g: "g2", role: "drink" },
@@ -123,8 +123,48 @@ describe("regels", () => {
 
   it("collector-nummers", () => {
     const nos = collectorNumbers(DEFAULT_ITEMS.map((i) => ({ id: i.id, category: i.cat })), DEFAULT_CATEGORIES);
-    expect(nos.classic).toBe("B·001/005");
+    expect(nos.smash).toBe("B·001/002");
+    expect(nos.classic).toBe("B·002/002");
     expect(nos["monster-nitro"]).toBe("D·018/018");
+  });
+});
+
+describe("menu december 2026", () => {
+  it("de kaart: 2 burgers, 2 loaded, 3 friet, 4 broodjes, nacho's, 2 tosti's en 5 sauzen; geen losse snacks", () => {
+    const count = (cat: string) => DEFAULT_ITEMS.filter((i) => i.cat === cat).length;
+    expect(count("burgers")).toBe(2);
+    expect(count("loaded")).toBe(2);
+    expect(count("friet")).toBe(3);
+    expect(count("broodjes")).toBe(4);
+    expect(count("nachos")).toBe(1);
+    expect(count("tosti")).toBe(2);
+    expect(count("snacks")).toBe(0);
+    expect(DEFAULT_ITEMS.filter((i) => i.cat === "sauzen").map((i) => i.id).sort()).toEqual(["saus-curry", "saus-ketchup", "saus-mayo", "saus-mosterd", "saus-speciaal"]);
+    expect(DEFAULT_CATEGORIES.find((c) => c.key === "snacks")?.enabled).toBe(false);
+    // elke categorie bestaat, en wat van de kaart is gaat er niet weer in
+    DEFAULT_ITEMS.forEach((i) => expect(DEFAULT_CATEGORIES.some((c) => c.key === i.cat)).toBe(true));
+    MENU_RETIRED_IDS.forEach((id) => expect(DEFAULT_ITEMS.some((i) => i.id === id)).toBe(false));
+    MENU_UPDATED_IDS.forEach((id) => expect(DEFAULT_ITEMS.some((i) => i.id === id)).toBe(true));
+    expect(DEFAULT_ITEMS.find((i) => i.id === "lf-pork")?.tag?.nl).toBe("Zomerspecial");
+  });
+
+  it("nacho's: vijf toppings die je uit kunt zetten, allemaal bij de prijs", () => {
+    const n = DEFAULT_ITEMS.find((i) => i.id === "nachos")!;
+    expect(n.ing?.map((g) => g.nl)).toEqual(["Salsa", "Guacamole", "Gehakt", "Zure room", "Rode ui"]);
+    const b = setLineRemoved(addLooseLine([], "nachos"), 0, [2, 4]);
+    expect(basketTotal(b, item)).toBe(7.5);
+  });
+
+  it("mosterd alleen bij het broodje kroket; de server haalt hem elders weg", () => {
+    expect(sauceAllowedFor("saus-mosterd", "broodje-kroket")).toBe(true);
+    expect(sauceAllowedFor("saus-mosterd", "broodje-frikandel")).toBe(false);
+    expect(sauceAllowedFor("saus-mayo", "broodje-frikandel")).toBe(true);
+    const ok = addCombo([], { id: "broodje-kroket", removed: [], fries: null, sauces: ["saus-mosterd"], drink: null }, nextG);
+    expect(sanitizeBasket(ok, item).basket).toHaveLength(2);
+    const bad = addCombo([], { id: "broodje-frikandel", removed: [], fries: null, sauces: ["saus-mosterd", "saus-mayo"], drink: null }, nextG);
+    const res = sanitizeBasket(bad, item);
+    expect(res.dropped).toEqual(["saus-mosterd"]);
+    expect(res.basket.map((l) => l.id)).toEqual(["broodje-frikandel", "saus-mayo"]);
   });
 });
 

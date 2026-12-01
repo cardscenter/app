@@ -4,7 +4,7 @@
  * mand-reducers uit het prototype. De server rekent bij het plaatsen alles
  * opnieuw uit met deze functies; het bedrag van de telefoon wordt nooit vertrouwd.
  */
-import { DEAL, type FlowKey, type StepKey, FLOWS } from "./menu-data";
+import { DEAL, type FlowKey, type StepKey, FLOWS, sauceAllowedFor } from "./menu-data";
 
 export type LineRole = "main" | "fries" | "sauce" | "drink";
 
@@ -262,7 +262,15 @@ export function sanitizeBasket(raw: unknown, item: ItemLookup): { basket: Basket
     // Invariant: alle regels van een combo hebben hetzelfde aantal (dat van het hoofdgerecht).
     for (const l of gl) l.qty = main!.qty;
   }
-  return { basket: lines.slice(0, 60), dropped };
+  // Sauzen die niet bij het gerecht horen (mosterd alleen bij het broodje kroket) gaan eruit.
+  const kept = lines.filter((l) => {
+    if (l.role !== "sauce" || !l.g) return true;
+    const main = lines.find((x) => x.g === l.g && x.role === "main");
+    if (!main || sauceAllowedFor(l.id, main.id)) return true;
+    dropped.push(l.id);
+    return false;
+  });
+  return { basket: kept.slice(0, 60), dropped };
 }
 
 /** Collector-nummer ("B·001/006") per item op basis van de categorievolgorde. */

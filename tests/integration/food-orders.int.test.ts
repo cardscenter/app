@@ -12,13 +12,13 @@ const createdIds: string[] = [];
 describe("eten bestellen: plaatsen, betalen, keuken, dagoverzicht", () => {
   beforeAll(async () => {
     await ensureMenu();
-    await setItemSoldOut("loempia", false);
+    await setItemSoldOut("kaasbroodje", false);
   });
 
   afterAll(async () => {
     await prisma.foodOrder.deleteMany({ where: { id: { in: createdIds } } });
     await prisma.payment.deleteMany({ where: { purpose: "FOOD_ORDER", foodOrder: null } });
-    await setItemSoldOut("loempia", false);
+    await setItemSoldOut("kaasbroodje", false);
     await prisma.$disconnect();
   });
 
@@ -27,19 +27,19 @@ describe("eten bestellen: plaatsen, betalen, keuken, dagoverzicht", () => {
     expect("error" in drinks && drinks.code).toBe("drinks-only");
     const empty = await placeOrder({ mode: "TABLE", table: 3, basket: [], payment: "BAR", locale: "nl" });
     expect("error" in empty && empty.code).toBe("empty");
-    const table = await placeOrder({ mode: "TABLE", table: 99, basket: [{ id: "nuggets", qty: 1, removed: [], g: null, role: null }], payment: "BAR", locale: "nl" });
+    const table = await placeOrder({ mode: "TABLE", table: 99, basket: [{ id: "broodje-frikandel", qty: 1, removed: [], g: null, role: null }], payment: "BAR", locale: "nl" });
     expect("error" in table && table.code).toBe("table");
-    const name = await placeOrder({ mode: "BAR", name: "  ", basket: [{ id: "nuggets", qty: 1, removed: [], g: null, role: null }], payment: "BAR", locale: "nl" });
+    const name = await placeOrder({ mode: "BAR", name: "  ", basket: [{ id: "broodje-frikandel", qty: 1, removed: [], g: null, role: null }], payment: "BAR", locale: "nl" });
     expect("error" in name && name.code).toBe("name");
   });
 
   it("menu-combo: server rekent menuvoordeel en kortingscode zelf uit; online → simulatie-checkout → betaald → keuken", async () => {
     const basket = [
-      { id: "bacon", qty: 1, removed: [0], g: "g1", role: "main" },
+      { id: "classic", qty: 1, removed: [0], g: "g1", role: "main" },
       { id: "friet-g", qty: 1, removed: [], g: "g1", role: "fries" },
       { id: "saus-speciaal", qty: 1, removed: [], g: "g1", role: "sauce" },
       { id: "fanta", qty: 1, removed: [], g: "g1", role: "drink" },
-      { id: "nuggets", qty: 2, removed: [], g: null, role: null },
+      { id: "broodje-frikandel", qty: 2, removed: [], g: null, role: null },
     ];
     const r = await placeOrder({ mode: "TABLE", table: 7, basket, note: "Goed doorbakken", code: "vrienden", tip: 1, payment: "ONLINE", method: "ideal", locale: "nl" });
     expect("ok" in r).toBe(true);
@@ -51,10 +51,10 @@ describe("eten bestellen: plaatsen, betalen, keuken, dagoverzicht", () => {
     const o = await getGuestOrder(r.orderId, r.accessToken);
     expect(o).not.toBeNull();
     // 9.95 + 3.00 + 0 + 1.50 + 2×4.95 = 24.35; VRIENDEN 10% = 2.44 (afgerond) → 21.91
-    expect(o!.subtotal).toBe(24.35);
+    expect(o!.subtotal).toBe(20);
     expect(o!.savings).toBe(2.0);
-    expect(o!.discount).toBe(2.44);
-    expect(o!.total).toBe(21.91);
+    expect(o!.discount).toBe(2);
+    expect(o!.total).toBe(18);
     expect(o!.tip).toBe(1);
     expect(o!.status).toBe("AWAITING_PAYMENT");
     expect(o!.paid).toBe(false);
@@ -65,7 +65,7 @@ describe("eten bestellen: plaatsen, betalen, keuken, dagoverzicht", () => {
     expect((await listKitchenOrders()).open.some((x) => x.id === r.orderId)).toBe(false);
 
     const row = await prisma.foodOrder.findUniqueOrThrow({ where: { id: r.orderId }, include: { paymentRef: true } });
-    expect(row.paymentRef?.amount).toBe(22.91);
+    expect(row.paymentRef?.amount).toBe(19);
     const paid = await applyPaymentStatus({ paymentId: row.paymentId!, providerStatus: "paid", source: "simulate" });
     expect("ok" in paid && paid.paymentStatus).toBe("PAID");
     const o2 = await getGuestOrder(r.orderId, r.accessToken);
@@ -101,12 +101,12 @@ describe("eten bestellen: plaatsen, betalen, keuken, dagoverzicht", () => {
   });
 
   it("uitverkocht blokkeert; verlopen online bestelling → PAYMENT_FAILED; opnieuw betalen", async () => {
-    await setItemSoldOut("loempia", true);
+    await setItemSoldOut("kaasbroodje", true);
     const menu = await getMenu();
-    expect(menu.byId.loempia.soldOut).toBe(true);
-    const blocked = await placeOrder({ mode: "TABLE", table: 1, basket: [{ id: "loempia", qty: 1, removed: [], g: null, role: null }], payment: "BAR", locale: "nl" });
+    expect(menu.byId.kaasbroodje.soldOut).toBe(true);
+    const blocked = await placeOrder({ mode: "TABLE", table: 1, basket: [{ id: "kaasbroodje", qty: 1, removed: [], g: null, role: null }], payment: "BAR", locale: "nl" });
     expect("error" in blocked && blocked.code).toBe("sold-out");
-    await setItemSoldOut("loempia", false);
+    await setItemSoldOut("kaasbroodje", false);
 
     const r = await placeOrder({ mode: "TABLE", table: 2, basket: [{ id: "mozza", qty: 1, removed: [], g: null, role: null }], payment: "ONLINE", method: "card", locale: "en" });
     expect("ok" in r).toBe(true);

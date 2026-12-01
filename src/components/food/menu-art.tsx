@@ -68,6 +68,54 @@ export function ArtSvg({ art, color }: { art: string; color?: string | null }) {
           <circle cx="50" cy="22" r="6.5" fill="#fff" stroke="#E7DCD8" /><circle cx="50" cy="22" r="4.5" fill="#F05A3A" />
         </svg>
       );
+    case "broodje":
+      // zacht broodje met een frikandel of kroket en een streep saus
+      return (
+        <svg viewBox="0 0 64 64" className="h-full w-full">
+          <ellipse cx="32" cy="50" rx="25" ry="5.5" fill="rgba(0,0,0,.07)" />
+          <path d="M8 38c0-6 6-9 24-9s24 3 24 9c0 6-7 10-24 10S8 44 8 38z" fill="#E2A65A" />
+          <rect x="9" y="27" width="46" height="9" rx="4.5" fill="#8A4A24" />
+          <path d="M13 30.5c4-2.5 7 2 11 0s7 2 11 0 7 2 11 0 5 1.5 6 0" stroke="#F6E7B8" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+          <path d="M10 28c1-6 8-10 22-10s21 4 22 10c-6-2-14-3-22-3s-16 1-22 3z" fill="#EDB566" />
+          <g fill="#FFF3D6"><ellipse cx="24" cy="21.5" rx="1.4" ry=".9" /><ellipse cx="32" cy="20" rx="1.4" ry=".9" /><ellipse cx="40" cy="21.5" rx="1.4" ry=".9" /></g>
+        </svg>
+      );
+    case "nachos":
+      // tortillachips met salsa, guacamole, zure room en rode ui
+      return (
+        <svg viewBox="0 0 64 64" className="h-full w-full">
+          <path d="M6 38h52l-5 14a3 3 0 0 1-3 2H14a3 3 0 0 1-3-2z" fill="#26262A" />
+          <g fill="#F2C14E" stroke="#D9A232" strokeWidth=".8">
+            <path d="M10 38l9-17 9 17z" /><path d="M22 38l10-20 10 20z" /><path d="M36 38l9-17 9 17z" /><path d="M16 36l6-12 12 7z" /><path d="M32 33l12-8 4 12z" />
+          </g>
+          <circle cx="24" cy="31" r="4" fill="#D93A2B" /><circle cx="40" cy="30" r="4.2" fill="#6BAF3A" />
+          <ellipse cx="32" cy="27" rx="4" ry="2.6" fill="#FBF6EC" />
+          <g fill="#A3326B"><rect x="27" y="33" width="3" height="1.4" rx=".7" /><rect x="35" y="34" width="3" height="1.4" rx=".7" /><rect x="44" y="34" width="3" height="1.4" rx=".7" /></g>
+          <g fill="#7A3E22"><circle cx="19" cy="34" r="1.5" /><circle cx="46" cy="31" r="1.5" /></g>
+        </svg>
+      );
+    case "tosti":
+      // tosti in twee driehoeken, met gesmolten kaas
+      return (
+        <svg viewBox="0 0 64 64" className="h-full w-full">
+          <ellipse cx="32" cy="48" rx="24" ry="6" fill="#fff" stroke="#E7DCD8" />
+          <path d="M10 44L26 14l14 30z" fill="#D99A45" stroke="#B87A2B" strokeWidth="1" />
+          <path d="M28 44l16-28 12 28z" fill="#E3A852" stroke="#B87A2B" strokeWidth="1" />
+          <path d="M14 40h22l-1.5 3.5h-19z" fill="#F7D04A" /><path d="M31 40h21l-1 3.5H32z" fill="#F7D04A" />
+          <g stroke="#9A5E1E" strokeWidth="1.2" opacity=".55"><path d="M18 33l8-2" /><path d="M21 27l7-2" /><path d="M36 33l9-2" /><path d="M39 26l7-2" /></g>
+        </svg>
+      );
+    case "pastry":
+      // bladerdeegbroodje (saucijzen- of kaasbroodje): gelaagd, goudbruin
+      return (
+        <svg viewBox="0 0 64 64" className="h-full w-full">
+          <ellipse cx="32" cy="48" rx="24" ry="6" fill="#fff" stroke="#E7DCD8" />
+          <path d="M10 40c0-9 9-15 22-15s22 6 22 15c0 3-3 5-6 5H16c-3 0-6-2-6-5z" fill="#E9B05A" stroke="#C98B33" strokeWidth="1" />
+          <path d="M13 37c5-6 12-8 19-8s14 2 19 8" stroke="#F6D28E" strokeWidth="2" fill="none" />
+          <path d="M15 41c5-4 11-6 17-6s12 2 17 6" stroke="#C98B33" strokeWidth="1.2" fill="none" />
+          <g stroke="#B5762A" strokeWidth="1.6" strokeLinecap="round"><path d="M24 30l2 5" /><path d="M32 28.5v5" /><path d="M40 30l-2 5" /></g>
+        </svg>
+      );
     case "box":
       return (
         <svg viewBox="0 0 64 64" className="h-full w-full">
