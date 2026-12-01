@@ -31,6 +31,8 @@ export const restockRequestSchema = z.object({
   handle: z.string().trim().regex(/^[a-z0-9][a-z0-9-]{0,254}$/i),
   locale: z.string().max(10).optional(),
   root: z.string().max(20).optional(),
+  /** "off" = nogmaals klikken op "Melding aan": alleen deze melding van dit adres uitzetten */
+  action: z.enum(["on", "off"]).optional().default("on"),
   website: z.string().max(200).optional(),
   elapsed: z.number().optional(),
 });
@@ -103,6 +105,18 @@ export async function subscribeRestock(d: RestockRequestInput, shopOrigin: strin
     }
   }
   return { ok: true, already: false };
+}
+
+/**
+ * Eén melding uitzetten (nogmaals klikken op "Melding aan" in de webshop). Geeft het aantal uitgezette rijen;
+ * het endpoint antwoordt altijd ok, zodat niet af te leiden is of een adres een melding had.
+ */
+export async function unsubscribeRestock(email: string, variantId: string) {
+  const r = await prisma.webshopRestockRequest.updateMany({
+    where: { email: email.toLowerCase(), variantId, notifiedAt: null, cancelledAt: null },
+    data: { cancelledAt: new Date() },
+  });
+  return r.count;
 }
 
 /** Alle actieve meldingen van een e-mailadres uitzetten (afmeldlink). */

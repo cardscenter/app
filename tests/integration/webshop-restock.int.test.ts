@@ -32,7 +32,7 @@ vi.mock("@/lib/email/send-email", () => ({
 }));
 
 import { prisma } from "@/lib/prisma";
-import { cancelRestockForEmail, runRestockDigest, subscribeRestock } from "@/lib/webshop/restock";
+import { cancelRestockForEmail, runRestockDigest, subscribeRestock, unsubscribeRestock } from "@/lib/webshop/restock";
 
 process.env.AUTH_SECRET ??= "test-secret-voor-restock";
 
@@ -42,7 +42,7 @@ const mail = (n: string) => `${TAG}-${n}@test.local`;
 const base = Number(String(Date.now()).slice(-9)) * 10;
 const V1 = String(base + 1), V2 = String(base + 2), V3 = String(base + 3);
 const input = (email: string, variantId: string, extra: Record<string, unknown> = {}) =>
-  ({ v: 1 as const, email, variantId, handle: `kaart-${variantId}`, locale: "nl", root: "/", ...extra });
+  ({ v: 1 as const, email, variantId, handle: `kaart-${variantId}`, locale: "nl", root: "/", action: "on" as const, ...extra });
 
 async function rows(email: string) {
   return prisma.webshopRestockRequest.findMany({ where: { email }, orderBy: { variantId: "asc" } });
@@ -142,6 +142,19 @@ describe("voorraadmeldingen webshop", () => {
     shop.variants.set(V1, { available: true });
     await runRestockDigest({ pauseMs: 0 });
     expect(sent.mails.filter((m) => m.to === mail("f"))).toHaveLength(0);
+  });
+
+  it("nogmaals klikken zet alleen die ene melding uit; opnieuw aanzetten kan", async () => {
+    await subscribeRestock(input(mail("h"), V1), "https://cards-center.nl");
+    await subscribeRestock(input(mail("h"), V2), "https://cards-center.nl");
+    expect(await unsubscribeRestock(mail("h"), V1)).toBe(1);
+    expect(await unsubscribeRestock(mail("h"), V1)).toBe(0); // al uit
+    const list = await rows(mail("h"));
+    expect(list.find((r) => r.variantId === V1)!.cancelledAt).not.toBeNull();
+    expect(list.find((r) => r.variantId === V2)!.cancelledAt).toBeNull();
+    // "Ongedaan maken" in de toast = opnieuw aanzetten
+    expect(await subscribeRestock(input(mail("h"), V1), "https://cards-center.nl")).toEqual({ ok: true, already: false });
+    expect((await rows(mail("h"))).find((r) => r.variantId === V1)!.cancelledAt).toBeNull();
   });
 
   it("niet-actieve producten (concept/gearchiveerd) worden niet gemaild", async () => {
