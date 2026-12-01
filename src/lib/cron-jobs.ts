@@ -463,6 +463,14 @@ export const CRON_JOB_META: Record<CronJobName, CronJobMeta> = {
     schedule: "Elke minuut (in-process)",
     allowManualRun: true,
   },
+  "webshop-restock-digest": {
+    description:
+      "Webshop cards-center.nl: checkt via de Shopify Admin API welke artikelen met een voorraadmelding weer op voorraad zijn en stuurt per e-mailadres één mail; daarna is die melding afgerond. Ruimt meldingen ouder dan 12 maanden op. Draait in-process elke dag om 19:30 winkeltijd.",
+    schedule: "Dagelijks 19:30 Europe/Amsterdam (in-process)",
+    allowManualRun: true,
+    runWarning:
+      "Verstuurt echte mails naar klanten van de webshop voor alles wat nu op voorraad is. Die meldingen zijn daarna afgerond.",
+  },
 };
 
 export type CronRunner = () => Promise<{ itemsProcessed: number; result: object }>;
@@ -480,6 +488,11 @@ const RAW_CRON_JOBS: Record<CronJobName, CronRunner> = {
   "expire-food-payments": async () => {
     const r = await expireUnpaidOnlineOrders();
     return { itemsProcessed: r.expired, result: r };
+  },
+  "webshop-restock-digest": async () => {
+    const { runRestockDigest } = await import("@/lib/webshop/restock");
+    const r = await runRestockDigest();
+    return { itemsProcessed: r.itemsNotified, result: r };
   },
   "auto-confirm": async () => {
     const r = await autoConfirmDeliveries();

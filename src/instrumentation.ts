@@ -132,6 +132,16 @@ export async function register() {
     console.error("[instrumentation] daily-maintenance scheduler boot failed", err);
   }
 
+  // Voorraadmeldingen van de webshop (cards-center.nl): elke dag om 19:30
+  // winkeltijd één mail per klant met wat weer op voorraad is.
+  try {
+    const { startWebshopRestockScheduler } = await import("@/lib/webshop-restock-scheduler");
+    startWebshopRestockScheduler("boot");
+  } catch (err) {
+
+    console.error("[instrumentation] webshop-restock scheduler boot failed", err);
+  }
+
   // Route-hardening: zonder CRON_SECRET weigert /api/cron/* in productie alle
   // externe calls (zie src/lib/cron-auth.ts). Eén keer luid loggen bij boot.
   if (process.env.NODE_ENV === "production" && !process.env.CRON_SECRET) {

@@ -12,48 +12,25 @@
  * limieten per IP en per e-mailadres, vaste mailtekst (geen vrije tekst van de bezoeker naar de klant behalve de naam).
  */
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { sendEmail } from "@/lib/email/send-email";
 import {
   BULK_ALLOWED_ORIGINS, BULK_NOTIFY_EMAIL, BULK_SHOP_EMAIL,
   bulkLocale, bulkRateLimit, bulkRequestSchema, calculateBulk, cleanIban, getBulkPricing,
 } from "@/lib/webshop/bulk-request";
 import { renderBulkCustomerEmail, renderBulkShopEmail } from "@/lib/webshop/bulk-request-email";
+import { clientIp, webshopOrigin, webshopOriginRequired, webshopPreflight, webshopReply as reply } from "@/lib/webshop/cors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const DEV = process.env.NODE_ENV !== "production";
-
-function allowedOrigin(origin: string | null): string | null {
-  if (!origin) return null;
-  if (BULK_ALLOWED_ORIGINS.includes(origin)) return origin;
-  if (DEV && /^http:\/\/localhost(:\d+)?$/.test(origin)) return origin;
-  return null;
-}
-
-function cors(origin: string | null) {
-  const h: Record<string, string> = { "Cache-Control": "no-store", Vary: "Origin" };
-  if (origin) {
-    h["Access-Control-Allow-Origin"] = origin;
-    h["Access-Control-Allow-Methods"] = "POST, OPTIONS";
-    h["Access-Control-Allow-Headers"] = "Content-Type";
-    h["Access-Control-Max-Age"] = "86400";
-  }
-  return h;
-}
-
-const reply = (origin: string | null, status: number, body: Record<string, unknown>) =>
-  NextResponse.json(body, { status, headers: cors(origin) });
-
 export function OPTIONS(req: NextRequest) {
-  const origin = allowedOrigin(req.headers.get("origin"));
-  return new NextResponse(null, { status: origin ? 204 : 403, headers: cors(origin) });
+  return webshopPreflight(webshopOrigin(req.headers.get("origin")));
 }
 
 export async function POST(req: NextRequest) {
-  const origin = allowedOrigin(req.headers.get("origin"));
-  if (!origin && !DEV) return reply(null, 403, { ok: false, error: "origin" });
+  const origin = webshopOrigin(req.headers.get("origin"));
+  if (!origin && webshopOriginRequired) return reply(null, 403, { ok: false, error: "origin" });
 
   let raw: unknown;
   try { raw = await req.json(); } catch { return reply(origin, 400, { ok: false, error: "json" }); }
@@ -69,7 +46,7 @@ export async function POST(req: NextRequest) {
     return reply(origin, 200, { ok: true, mailed: true });
   }
 
-  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "onbekend";
+  const ip = clientIp(req.headers);
   if (!bulkRateLimit(ip, d.email)) return reply(origin, 429, { ok: false, error: "rate" });
 
   let pricing;

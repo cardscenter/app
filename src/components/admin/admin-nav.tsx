@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { NAV_ROW, NAV_ROW_ACTIVE, NAV_ROW_IDLE, NAV_ICON_IDLE, NAV_GROUP_LABEL } from "@/components/dashboard/nav-styles";
-import { CalendarCheck, Tags, Settings2, ScanLine, UtensilsCrossed, ChefHat, QrCode, Map as MapIcon, Trophy, ClipboardList, Stamp, Newspaper, Coins, Quote } from "lucide-react";
+import { CalendarCheck, Tags, Settings2, ScanLine, UtensilsCrossed, ChefHat, QrCode, Map as MapIcon, Trophy, ClipboardList, Stamp, Newspaper, Coins, Quote, Bell } from "lucide-react";
 import {
   LayoutDashboard,
   Scale,
@@ -99,6 +99,7 @@ export function AdminNav({
         { href: "/keuken", labelKey: "navKitchen", icon: ChefHat },
         { href: "/dashboard/admin/qr-codes", labelKey: "navQrCodes", icon: QrCode },
         { href: "/dashboard/admin/plattegrond", labelKey: "navFloorPlan", icon: MapIcon },
+        { href: "/dashboard/admin/webshop-meldingen", labelKey: "navWebshopRestock", icon: Bell },
         { href: "/dashboard/admin/hub-settings", labelKey: "navHubSettings", icon: Settings2 },
       ],
     },

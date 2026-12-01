@@ -1,6 +1,8 @@
 import "server-only";
 import { z } from "zod";
 import { isValidIbanFormat, normalizeIban } from "@/lib/validations/iban";
+import { WEBSHOP_ALLOWED_ORIGINS } from "./cors";
+import { hits } from "./rate-limit";
 
 /**
  * Bulkverkoop via de webshop (cards-center.nl/pages/bulk-verkopen), 2026-12-01.
@@ -19,12 +21,7 @@ export const BULK_IDS = ["common", "rare", "holo", "reverse", "ultra", "pokeball
 export type BulkId = (typeof BULK_IDS)[number];
 export type BulkLocale = "nl" | "en" | "de";
 
-export const BULK_ALLOWED_ORIGINS = [
-  "https://cards-center.nl",
-  "https://www.cards-center.nl",
-  "https://cards-center.eu",
-  "https://www.cards-center.eu",
-];
+export const BULK_ALLOWED_ORIGINS = WEBSHOP_ALLOWED_ORIGINS;
 
 const PRICING_URL = process.env.BULK_PRICING_URL || "https://cards-center.nl/pages/bulk-verkopen";
 export const BULK_NOTIFY_EMAIL = process.env.BULK_NOTIFY_EMAIL || "info@cards-center.nl";
@@ -132,18 +129,7 @@ export function cleanIban(iban: string) {
   return normalizeIban(iban);
 }
 
-// ── eenvoudige rem tegen misbruik (één Railway-instantie, dus in het geheugen) ──
-
-const g2 = globalThis as unknown as { __bulkRate?: Map<string, number[]> };
-function hits(key: string, windowMs: number, max: number): boolean {
-  const map = (g2.__bulkRate ??= new Map<string, number[]>());
-  const now = Date.now();
-  const list = (map.get(key) || []).filter((t) => now - t < windowMs);
-  if (list.length >= max) { map.set(key, list); return false; }
-  list.push(now);
-  map.set(key, list);
-  return true;
-}
+// ── rem tegen misbruik (zie rate-limit.ts) ──
 
 /** true = toegestaan. Per IP max 5 per 10 min en 20 per dag, per e-mail 3 per dag, alles samen 60 per uur. */
 export function bulkRateLimit(ip: string, email: string): boolean {

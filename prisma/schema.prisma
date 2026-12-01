@@ -3178,3 +3178,29 @@ model ShopTestimonial {
 
   @@index([approved, featured, sortOrder])
 }
+
+/// Voorraadmelding van de webshop (cards-center.nl, Shopify), 2026-12-02.
+/// Een bezoeker klikt bij een uitverkocht artikel op "Melding" en laat zijn
+/// e-mailadres achter (geen account in deze app). Elke avond om 19:30
+/// winkeltijd checkt de job `webshop-restock-digest` via de Shopify Admin API
+/// wat weer op voorraad is en stuurt per e-mailadres één mail; daarna vervalt
+/// de melding (`notifiedAt`). Opnieuw aanmelden hergebruikt de rij.
+model WebshopRestockRequest {
+  id          String    @id @default(cuid())
+  email       String    // lowercase
+  locale      String    @default("nl") // nl | en | de
+  shopBase    String    // bv. https://cards-center.nl of https://cards-center.nl/de-de
+  variantId   String    // Shopify-variant-id (cijfers)
+  productId   String?   // Shopify-product-id (cijfers), bekend na de API-check
+  handle      String
+  title       String    // snapshot voor admin-overzicht en mail
+  imageUrl    String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  notifiedAt  DateTime? // voorraadmail verstuurd = melding afgerond
+  cancelledAt DateTime? // afgemeld via de link in de mail
+
+  @@unique([email, variantId])
+  @@index([notifiedAt, cancelledAt])
+  @@index([variantId])
+}
