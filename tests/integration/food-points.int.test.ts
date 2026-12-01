@@ -8,7 +8,8 @@ import { expireUnpaidOnlineOrders, getGuestOrder, markOrderPaidAtBar, placeOrder
 import { applyPaymentStatus } from "@/lib/shop-events/registrations";
 
 const TAG = `fp${Date.now().toString(36)}`;
-const NUGGETS = { id: "nuggets", qty: 1, removed: [], g: null, role: null };
+// een gerecht van € 4,95 (de bedragen hieronder rekenen daarmee); was "nuggets", die gingen met het menu van december van de kaart
+const NUGGETS = { id: "tosti-caprese", qty: 1, removed: [], g: null, role: null };
 const orderIds: string[] = [];
 let userId = "";
 
@@ -29,7 +30,7 @@ async function place(extra: Partial<Parameters<typeof placeOrder>[0]> = {}) {
 describe("spaarpunten op eten (1 punt = 1 cent)", () => {
   beforeAll(async () => {
     await ensureMenu();
-    await setItemSoldOut("nuggets", false);
+    await setItemSoldOut(NUGGETS.id, false);
     const u = await prisma.user.create({
       data: {
         email: `${TAG}@test.local`,

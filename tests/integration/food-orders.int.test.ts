@@ -108,7 +108,7 @@ describe("eten bestellen: plaatsen, betalen, keuken, dagoverzicht", () => {
     expect("error" in blocked && blocked.code).toBe("sold-out");
     await setItemSoldOut("kaasbroodje", false);
 
-    const r = await placeOrder({ mode: "TABLE", table: 2, basket: [{ id: "mozza", qty: 1, removed: [], g: null, role: null }], payment: "ONLINE", method: "card", locale: "en" });
+    const r = await placeOrder({ mode: "TABLE", table: 2, basket: [{ id: "saucijzenbroodje", qty: 1, removed: [], g: null, role: null }], payment: "ONLINE", method: "card", locale: "en" });
     expect("ok" in r).toBe(true);
     if (!("ok" in r)) return;
     createdIds.push(r.orderId);
