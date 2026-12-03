@@ -32,7 +32,7 @@ vi.mock("@/lib/email/send-email", () => ({
 }));
 
 import { prisma } from "@/lib/prisma";
-import { cancelRestockForEmail, runRestockDigest, subscribeRestock, unsubscribeRestock } from "@/lib/webshop/restock";
+import { cancelRestockForEmail, listRestockForEmail, runRestockDigest, subscribeRestock, unsubscribeRestock } from "@/lib/webshop/restock";
 
 process.env.AUTH_SECRET ??= "test-secret-voor-restock";
 
@@ -155,6 +155,17 @@ describe("voorraadmeldingen webshop", () => {
     // "Ongedaan maken" in de toast = opnieuw aanzetten
     expect(await subscribeRestock(input(mail("h"), V1), "https://cards-center.nl")).toEqual({ ok: true, already: false });
     expect((await rows(mail("h"))).find((r) => r.variantId === V1)!.cancelledAt).toBeNull();
+  });
+
+  it("lijst voor de tab Meldingen: alleen openstaande meldingen van dat adres", async () => {
+    await subscribeRestock(input(mail("i"), V1), "https://cards-center.nl");
+    await subscribeRestock(input(mail("i"), V2), "https://cards-center.nl");
+    await subscribeRestock(input(mail("j"), V3), "https://cards-center.nl");
+    await unsubscribeRestock(mail("i"), V2);
+    const list = await listRestockForEmail(mail("i").toUpperCase());
+    expect(list.map((r) => r.variantId)).toEqual([V1]);
+    expect(list[0].title).toBe(`Kaart ${V1}`);
+    expect(typeof list[0].createdAt).toBe("string");
   });
 
   it("niet-actieve producten (concept/gearchiveerd) worden niet gemaild", async () => {

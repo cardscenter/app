@@ -12,6 +12,7 @@
 import { NextRequest } from "next/server";
 import { clientIp, webshopOrigin, webshopOriginRequired, webshopPreflight, webshopReply as reply, WEBSHOP_ALLOWED_ORIGINS } from "@/lib/webshop/cors";
 import { restockRateLimit, restockRequestSchema, subscribeRestock, unsubscribeRestock } from "@/lib/webshop/restock";
+import { createRestockUnsubscribeToken } from "@/lib/webshop/restock-core";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,14 +44,16 @@ export async function POST(req: NextRequest) {
   // domein van de webshop (bepaalt de links in de mail); localhost in dev → .nl
   const shopOrigin = origin && WEBSHOP_ALLOWED_ORIGINS.includes(origin) ? origin.replace("://www.", "://") : "https://cards-center.nl";
 
+  // sleutel waarmee deze browser later zijn openstaande meldingen kan opvragen (tab Meldingen op de wishlist)
+  const token = createRestockUnsubscribeToken(d.email);
   try {
     if (d.action === "off") {
       await unsubscribeRestock(d.email, d.variantId);
-      return reply(origin, 200, { ok: true, off: true });
+      return reply(origin, 200, { ok: true, off: true, token });
     }
     const r = await subscribeRestock(d, shopOrigin);
     if (!r.ok) return reply(origin, r.error === "limit" ? 429 : 409, { ok: false, error: r.error });
-    return reply(origin, 200, { ok: true, already: r.already });
+    return reply(origin, 200, { ok: true, already: r.already, token });
   } catch (err) {
     console.error("[webshop-restock] opslaan mislukt:", (err as Error).message);
     return reply(origin, 500, { ok: false, error: "server" });

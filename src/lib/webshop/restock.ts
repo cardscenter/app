@@ -119,6 +119,29 @@ export async function unsubscribeRestock(email: string, variantId: string) {
   return r.count;
 }
 
+export interface RestockListItem {
+  variantId: string;
+  handle: string;
+  title: string;
+  imageUrl: string | null;
+  shopBase: string;
+  createdAt: string;
+}
+
+/**
+ * Openstaande meldingen van een e-mailadres, voor de tab "Meldingen" op de wishlist van de webshop.
+ * Alleen op te vragen met de sleutel (HMAC over het e-mailadres) die de browser bij het aanzetten terugkreeg.
+ */
+export async function listRestockForEmail(email: string): Promise<RestockListItem[]> {
+  const rows = await prisma.webshopRestockRequest.findMany({
+    where: { email: email.toLowerCase(), notifiedAt: null, cancelledAt: null },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    select: { variantId: true, handle: true, title: true, imageUrl: true, shopBase: true, createdAt: true },
+  });
+  return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
+}
+
 /** Alle actieve meldingen van een e-mailadres uitzetten (afmeldlink). */
 export async function cancelRestockForEmail(email: string) {
   const r = await prisma.webshopRestockRequest.updateMany({
