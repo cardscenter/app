@@ -45,6 +45,8 @@ export const CRON_JOB_NAMES = [
   "expire-food-payments",
   // Webshop (cards-center.nl): voorraadmeldingen om 19:30
   "webshop-restock-digest",
+  // Webshop: margeregeling, nieuwe Shopify-uitbetalingen uitsplitsen (nachtelijk)
+  "sync-payout-specs",
 ] as const;
 
 export type CronJobName = (typeof CRON_JOB_NAMES)[number];
@@ -85,6 +87,7 @@ export const CRON_JOB_FLAG: Record<CronJobName, FeatureFlag | null> = {
   "expire-food-payments": null,
   // Webshop: altijd aan
   "webshop-restock-digest": null,
+  "sync-payout-specs": null,
 };
 
 /** De flag die deze job momenteel blokkeert, of `null` als de job mag draaien. */

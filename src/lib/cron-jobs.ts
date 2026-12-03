@@ -471,6 +471,12 @@ export const CRON_JOB_META: Record<CronJobName, CronJobMeta> = {
     runWarning:
       "Verstuurt echte mails naar klanten van de webshop voor alles wat nu op voorraad is. Die meldingen zijn daarna afgerond.",
   },
+  "sync-payout-specs": {
+    description:
+      "Webshop-margeregeling: haalt nieuwe Shopify Payments-uitbetalingen op en verdeelt ze over omzet margekaarten, 21%-producten, verzending, terugbetalingen en kosten (pagina Webshop-marge). Alleen lezen in Shopify. Draait elke nacht mee in de daily-maintenance-scheduler.",
+    schedule: "Dagelijks 04:30 UTC (in-process)",
+    allowManualRun: true,
+  },
 };
 
 export type CronRunner = () => Promise<{ itemsProcessed: number; result: object }>;
@@ -488,6 +494,13 @@ const RAW_CRON_JOBS: Record<CronJobName, CronRunner> = {
   "expire-food-payments": async () => {
     const r = await expireUnpaidOnlineOrders();
     return { itemsProcessed: r.expired, result: r };
+  },
+  "sync-payout-specs": async () => {
+    const { isShopifyConfigured } = await import("@/lib/webshop/shopify-admin");
+    if (!isShopifyConfigured()) return { itemsProcessed: 0, result: { skipped: "Shopify niet geconfigureerd" } };
+    const { syncPayoutSpecs } = await import("@/lib/webshop/payout-specs");
+    const r = await syncPayoutSpecs({ budgetMs: 240_000 });
+    return { itemsProcessed: r.updated, result: r };
   },
   "webshop-restock-digest": async () => {
     const { runRestockDigest } = await import("@/lib/webshop/restock");

@@ -37,6 +37,8 @@ const DAILY_JOBS = [
   // Meldingen-retentie zit normaal in de order-maintenance-scheduler; die
   // start niet zonder FEATURE_WALLET, dus hier als vangnet (idempotent).
   "cleanup-notifications",
+  // Webshop-margeregeling: nieuwe Shopify-uitbetalingen uitsplitsen
+  "sync-payout-specs",
 ] as const satisfies readonly CronJobName[];
 
 const MONTHLY_JOBS = ["reset-free-upsells"] as const satisfies readonly CronJobName[];
