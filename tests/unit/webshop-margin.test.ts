@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { cardmarketPurchases, isMarginLine, payoutLines, quarterSummary, VAT_FRACTION } from "@/lib/webshop/margin-config";
+
+const payout = (date: string, marge: number, extra: Partial<Record<string, number>> = {}) => ({
+  date, amount: 0, marge, normaal: 0, ship: 0, refundMarge: 0, refundNormaal: 0, refundShip: 0, fees: 0, adjust: 0, other: 0, ...extra,
+});
+
+describe("isMarginLine", () => {
+  it("tag marge wint", () => expect(isMarginLine({ productType: "Booster Box", tags: ["Marge"] })).toBe(true));
+  it("kaarttype is marge", () => expect(isMarginLine({ productType: "Reverse Holo" })).toBe(true));
+  it("sealed is geen marge", () => expect(isMarginLine({ productType: "Elite Trainer Box", tags: [] })).toBe(false));
+  it("kaarttitel zonder type (verwijderd product) is marge", () =>
+    expect(isMarginLine({ productType: null, title: "Base Set - 017/102 - Beedrill" })).toBe(true));
+  it("sealed zonder type is geen marge", () => expect(isMarginLine({ productType: "", title: "Celebrations Booster Pack" })).toBe(false));
+});
+
+describe("cardmarketPurchases", () => {
+  it("inkoop = overgemaakt - (eind - begin), begin uit vorige maand", () => {
+    const r = cardmarketPurchases([
+      { month: "2026-02", deposits: 500, endBalance: 50, startBalance: null },
+      { month: "2026-01", deposits: 1000, endBalance: 100, startBalance: 20 },
+    ]);
+    expect(r.map((m) => [m.month, m.begin, m.purchases])).toEqual([
+      ["2026-01", 20, 920],
+      ["2026-02", 100, 550],
+    ]);
+  });
+});
+
+describe("quarterSummary", () => {
+  it("rekent btw over de marge en schuift een negatieve marge door", () => {
+    const q = quarterSummary(
+      2026,
+      [payout("2026-01-10", 1000), payout("2026-04-10", 3000, { refundMarge: -100 }), payout("2025-12-30", 999)],
+      [{ month: "2026-03", purchases: 1500 }],
+      [{ date: "2026-05-01", amount: 400 }],
+    );
+    expect(q[0]).toMatchObject({ marginRevenue: 1000, purchases: 1500, margin: 0, vat: 0, carriedOut: -500 });
+    expect(q[1]).toMatchObject({ marginRevenue: 2900, purchases: 400, carriedIn: -500, margin: 2000 });
+    expect(q[1].vat).toBeCloseTo(2000 * VAT_FRACTION, 2);
+    expect(q[1].vatWithoutScheme).toBeCloseTo(2900 * VAT_FRACTION, 2);
+  });
+});
+
+describe("payoutLines", () => {
+  it("laat lege onderdelen weg en telt op tot het bankbedrag", () => {
+    const p = payout("2026-11-30", 6046.86, { amount: 7312.96, normaal: 798.97, ship: 582.05, refundMarge: -7.99, refundNormaal: -0.68, refundShip: -0.82, fees: -105.43 });
+    const lines = payoutLines(p);
+    expect(lines.map((l) => l.key)).not.toContain("adjust");
+    expect(lines.reduce((a, l) => a + l.amount, 0)).toBeCloseTo(7312.96, 2);
+  });
+});

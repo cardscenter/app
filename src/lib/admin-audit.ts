@@ -81,7 +81,13 @@ export type AdminAction =
   | "UPDATE_BULK_PRICE"
   // Fase 45 — tier-beheer door admin
   | "GRANT_TIER"
-  | "REVOKE_TIER";
+  | "REVOKE_TIER"
+  // Webshop-margeregeling (2026-12-04)
+  | "SYNC_PAYOUT_SPECS"
+  | "SAVE_CARDMARKET_MONTH"
+  | "DELETE_CARDMARKET_MONTH"
+  | "SAVE_MARGIN_PURCHASE"
+  | "DELETE_MARGIN_PURCHASE";
 
 export type AdminTargetType =
   | "USER"
@@ -114,7 +120,10 @@ export type AdminTargetType =
   | "LEAGUE_BADGE"
   | "NEWS_POST"
   | "TESTIMONIAL"
-  | "BULK_PRICE";
+  | "BULK_PRICE"
+  | "SHOPIFY_PAYOUT"
+  | "CARDMARKET_MONTH"
+  | "MARGIN_PURCHASE";
 
 /**
  * Log an admin or system action.

@@ -44,8 +44,9 @@ async function getToken(force = false): Promise<string> {
 }
 
 export async function shopifyGraphql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const token = await getToken(attempt > 0);
+  let renewed = false;
+  for (let attempt = 0; attempt < 7; attempt++) {
+    const token = await getToken();
     const res = await fetch(`https://${shopifyDomain()}/admin/api/${API_VERSION}/graphql.json`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
@@ -53,14 +54,41 @@ export async function shopifyGraphql<T>(query: string, variables: Record<string,
       signal: AbortSignal.timeout(TIMEOUT_MS),
       cache: "no-store",
     });
-    if (res.status === 401 && attempt === 0) continue; // token ingetrokken of verlopen: één keer vernieuwen
-    const j = (await res.json().catch(() => null)) as { data?: T; errors?: unknown } | null;
+    if (res.status === 401 && !renewed) { renewed = true; g.__shopifyToken = undefined; continue; } // token verlopen: één keer vernieuwen
+    const j = (await res.json().catch(() => null)) as
+      | { data?: T; errors?: unknown; extensions?: { cost?: { throttleStatus?: { currentlyAvailable: number } } } }
+      | null;
+    // te veel aanvragen tegelijk: even wachten en opnieuw (Shopify vult de emmer met ~100 punten per seconde)
+    if (res.status === 429 || JSON.stringify(j?.errors ?? "").includes("THROTTLED")) {
+      await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+      continue;
+    }
     if (!res.ok || !j || j.errors) {
       throw new Error(`Shopify GraphQL mislukt (status ${res.status}): ${JSON.stringify(j?.errors ?? null).slice(0, 300)}`);
     }
+    const left = j.extensions?.cost?.throttleStatus?.currentlyAvailable;
+    if (left != null && left < 300) await new Promise((r) => setTimeout(r, 1000));
     return j.data as T;
   }
-  throw new Error("Shopify GraphQL: niet geautoriseerd");
+  throw new Error("Shopify GraphQL: te vaak afgeremd of niet geautoriseerd");
+}
+
+/**
+ * REST-aanroep (alleen GET) met paginering via de Link-header. Nodig voor Shopify Payments-uitbetalingen: die
+ * zijn via REST leesbaar met alleen `read_shopify_payments_payouts` (GraphQL eist een extra scope).
+ */
+export async function shopifyRest<T>(pathOrUrl: string): Promise<{ data: T; next: string | null }> {
+  const url = pathOrUrl.startsWith("http") ? pathOrUrl : `https://${shopifyDomain()}/admin/api/${API_VERSION}${pathOrUrl}`;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const token = await getToken(attempt === 1);
+    const res = await fetch(url, { headers: { "X-Shopify-Access-Token": token }, signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
+    if (res.status === 401 && attempt === 0) continue;
+    if (res.status === 429) { await new Promise((r) => setTimeout(r, 1500 * (attempt + 1))); continue; }
+    if (!res.ok) throw new Error(`Shopify REST mislukt (status ${res.status}) ${url.replace(/^https:\/\/[^/]+/, "")}`);
+    const next = /<([^>]+)>;\s*rel="next"/.exec(res.headers.get("link") || "")?.[1] ?? null;
+    return { data: (await res.json()) as T, next };
+  }
+  throw new Error("Shopify REST: te vaak afgeremd");
 }
 
 export interface ShopifyVariantInfo {

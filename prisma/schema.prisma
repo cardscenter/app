@@ -3204,3 +3204,52 @@ model WebshopRestockRequest {
   @@index([notifiedAt, cancelledAt])
   @@index([variantId])
 }
+
+// Webshop-margeregeling (2026-12-04): specificatie per Shopify Payments-uitbetaling, zodat de wekelijkse
+// bankregel in Jortt gesplitst kan worden in omzet margekaarten / 21%-producten / verzending / terug / kosten.
+// Bedragen in EUR incl. btw; de som van alle velden = amount (afrondingscent zit in fees).
+model ShopifyPayoutSpec {
+  id            String   @id // Shopify-payout-id (cijfers)
+  date          String   // uitbetaaldatum "2026-11-30"
+  status        String   // paid | in_transit | scheduled | failed | canceled
+  amount        Float    // bedrag op de bank
+  marge         Float    // omzet margekaarten
+  normaal       Float    // omzet 21%-producten
+  ship          Float    // verzendkosten
+  refundMarge   Float
+  refundNormaal Float
+  refundShip    Float
+  fees          Float    // Shopify Payments-kosten (negatief)
+  adjust        Float    // chargebacks/correcties
+  other         Float
+  txCount       Int
+  partialOrders Int      // orders waarvan het betaalde bedrag afweek van de orderwaarde (naar verhouding verdeeld)
+  computedAt    DateTime
+
+  @@index([date])
+}
+
+// Inkoop bij Cardmarket per maand (alleen particulieren). Inkoop = overgemaakt - (eindsaldo - beginsaldo).
+// Beginsaldo = eindsaldo van de vorige maand; startBalance alleen voor de eerste ingevoerde maand.
+model CardmarketMonth {
+  month        String   @id // "2026-11"
+  deposits     Float    // overgemaakt naar Cardmarket in die maand
+  endBalance   Float    // Cardmarket-saldo aan het eind van de maand
+  startBalance Float?   // alleen als er geen vorige maand is ingevoerd
+  note         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// Overige inkoop van margegoederen: collecties in de winkel e.d. (per inkoopbon).
+model MarginPurchase {
+  id          String   @id @default(cuid())
+  date        DateTime
+  source      String   // COLLECTION | OTHER
+  description String
+  amount      Float
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([date])
+}

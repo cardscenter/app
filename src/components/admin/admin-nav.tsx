@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { NAV_ROW, NAV_ROW_ACTIVE, NAV_ROW_IDLE, NAV_ICON_IDLE, NAV_GROUP_LABEL } from "@/components/dashboard/nav-styles";
-import { CalendarCheck, Tags, Settings2, ScanLine, UtensilsCrossed, ChefHat, QrCode, Map as MapIcon, Trophy, ClipboardList, Stamp, Newspaper, Coins, Quote, Bell } from "lucide-react";
+import { CalendarCheck, Tags, Settings2, ScanLine, UtensilsCrossed, ChefHat, QrCode, Map as MapIcon, Trophy, ClipboardList, Stamp, Newspaper, Coins, Quote, Bell, Percent } from "lucide-react";
 import {
   LayoutDashboard,
   Scale,
@@ -78,6 +78,7 @@ export function AdminNav({
         { href: "/dashboard/admin/bank-transfers", labelKey: "navBankTransfers", icon: CreditCard },
         { href: "/dashboard/admin/buybacks", labelKey: "navBuybacks", icon: ArrowDownToLine, badge: pendingCounts?.buybacks },
         { href: "/dashboard/admin/buyback-pricing", labelKey: "navBuybackPricing", icon: Coins },
+        { href: "/dashboard/admin/webshop-marge", labelKey: "navWebshopMargin", icon: Percent },
       ],
     },
     {
