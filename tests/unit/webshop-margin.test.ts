@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardmarketPurchases, isMarginLine, payoutLines, quarterSummary, VAT_FRACTION } from "@/lib/webshop/margin-config";
+import { cardmarketPurchases, isMarginLine, payoutLines, quarterSummary, quarterSummaryFrom, VAT_FRACTION } from "@/lib/webshop/margin-config";
 
 const payout = (date: string, marge: number, extra: Partial<Record<string, number>> = {}) => ({
   date, amount: 0, marge, normaal: 0, ship: 0, refundMarge: 0, refundNormaal: 0, refundShip: 0, fees: 0, adjust: 0, other: 0, ...extra,
@@ -39,6 +39,13 @@ describe("quarterSummary", () => {
     expect(q[1]).toMatchObject({ marginRevenue: 2900, purchases: 400, carriedIn: -500, margin: 2000 });
     expect(q[1].vat).toBeCloseTo(2000 * VAT_FRACTION, 2);
     expect(q[1].vatWithoutScheme).toBeCloseTo(2900 * VAT_FRACTION, 2);
+  });
+});
+
+describe("quarterSummaryFrom", () => {
+  it("schuift een negatieve marge door over de jaargrens", () => {
+    const q = quarterSummaryFrom(2027, [payout("2026-11-01", 1000), payout("2027-01-15", 2000)], [{ month: "2026-12", purchases: 1600 }], []);
+    expect(q[0]).toMatchObject({ carriedIn: -600, marginRevenue: 2000, margin: 1400 });
   });
 });
 

@@ -2,7 +2,7 @@ import { Coins, Landmark, Percent, ShoppingBag } from "lucide-react";
 import { requireAdminPage } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
 import { isShopifyConfigured } from "@/lib/webshop/shopify-admin";
-import { cardmarketPurchases, quarterSummary, round2 } from "@/lib/webshop/margin-config";
+import { cardmarketPurchases, quarterSummaryFrom, round2 } from "@/lib/webshop/margin-config";
 import { Link } from "@/i18n/navigation";
 import { DashboardPageHeader } from "@/components/dashboard/ui/page-header";
 import { DashboardSection } from "@/components/dashboard/ui/section";
@@ -32,21 +32,20 @@ export default async function AdminWebshopMarginPage({ searchParams }: { searchP
   const { jaar } = await searchParams;
   const year = /^\d{4}$/.test(jaar ?? "") ? Number(jaar) : Number(today.slice(0, 4));
 
-  const [specs, months, purchases, yearsRaw] = await Promise.all([
-    prisma.shopifyPayoutSpec.findMany({ where: { date: { startsWith: String(year) } }, orderBy: { date: "desc" } }),
+  // alle jaren ophalen: een negatieve marge schuift door over de jaargrens (akkoord boekhouder)
+  const [allSpecs, months, allPurchases] = await Promise.all([
+    prisma.shopifyPayoutSpec.findMany({ orderBy: { date: "desc" } }),
     prisma.cardmarketMonth.findMany({ orderBy: { month: "asc" } }),
-    prisma.marginPurchase.findMany({
-      where: { date: { gte: new Date(`${year}-01-01T00:00:00Z`), lt: new Date(`${year + 1}-01-01T00:00:00Z`) } },
-      orderBy: { date: "desc" },
-    }),
-    prisma.shopifyPayoutSpec.findMany({ select: { date: true } }),
+    prisma.marginPurchase.findMany({ orderBy: { date: "desc" } }),
   ]);
-  const years = [...new Set([...yearsRaw.map((y) => Number(y.date.slice(0, 4))), Number(today.slice(0, 4))])].sort();
+  const specs = allSpecs.filter((s) => s.date.startsWith(String(year)));
+  const years = [...new Set([...allSpecs.map((s) => Number(s.date.slice(0, 4))), Number(today.slice(0, 4))])].sort();
 
   const cmAll = cardmarketPurchases(months);
   const cmYear = cmAll.filter((m) => m.month.startsWith(String(year)));
-  const otherRows = purchases.map((p) => ({ id: p.id, date: p.date.toISOString().slice(0, 10), source: p.source, description: p.description, amount: p.amount }));
-  const quarters = quarterSummary(year, specs, cmYear, otherRows);
+  const allOther = allPurchases.map((p) => ({ id: p.id, date: p.date.toISOString().slice(0, 10), source: p.source, description: p.description, amount: p.amount }));
+  const otherRows = allOther.filter((p) => p.date.startsWith(String(year)));
+  const quarters = quarterSummaryFrom(year, allSpecs, cmAll, allOther);
   const totals = {
     marginRevenue: round2(quarters.reduce((a, q) => a + q.marginRevenue, 0)),
     purchases: round2(quarters.reduce((a, q) => a + q.purchases, 0)),
@@ -89,7 +88,7 @@ export default async function AdminWebshopMarginPage({ searchParams }: { searchP
 
       <DashboardSection
         title="Per kwartaal"
-        description="Btw = (omzet margekaarten − inkoop margegoederen) × 21/121. Een negatieve marge schuift door naar het volgende kwartaal. Zolang de inkoop niet is ingevuld, is de btw hier te hoog."
+        description="Btw = (omzet margekaarten − inkoop margegoederen) × 21/121. Een negatieve marge schuift door naar het volgende kwartaal, ook over de jaargrens heen. Zolang de inkoop niet is ingevuld, is de btw hier te hoog."
         contentClassName="px-0 pb-0 pt-4 sm:px-0 sm:pb-0"
       >
         <div className="overflow-x-auto">

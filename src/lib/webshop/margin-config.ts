@@ -106,12 +106,16 @@ export interface QuarterRow {
   carriedOut: number; // negatieve marge naar het volgende kwartaal (<= 0)
 }
 
-/** Kwartaaloverzicht voor één jaar. */
+/**
+ * Kwartaaloverzicht voor één jaar. `carryIn` = negatieve marge die eind vorig jaar nog openstond (<= 0); die
+ * mag door naar het nieuwe jaar (akkoord boekhouder 2026-12-04). Gebruik `quarterSummaryFrom` om dat uit te rekenen.
+ */
 export function quarterSummary(
   year: number,
   payouts: PayoutSpecLike[],
   cardmarket: { month: string; purchases: number }[],
   other: { date: string; amount: number }[],
+  carryIn = 0,
 ): QuarterRow[] {
   const rows: QuarterRow[] = [1, 2, 3, 4].map((quarter) => ({
     key: `${year}-K${quarter}`, year, quarter, payouts: 0, marginRevenue: 0, normalRevenue: 0, cardmarket: 0, otherPurchases: 0,
@@ -127,7 +131,7 @@ export function quarterSummary(
   }
   for (const c of cardmarket) { const r = at(`${c.month}-01`); if (r) r.cardmarket += c.purchases; }
   for (const o of other) { const r = at(o.date); if (r) r.otherPurchases += o.amount; }
-  let carry = 0;
+  let carry = Math.min(0, carryIn);
   for (const r of rows) {
     r.marginRevenue = round2(r.marginRevenue);
     r.normalRevenue = round2(r.normalRevenue);
@@ -143,6 +147,30 @@ export function quarterSummary(
     r.vatWithoutScheme = round2(Math.max(0, r.marginRevenue) * VAT_FRACTION);
   }
   return rows;
+}
+
+/**
+ * Kwartaaloverzicht van `year`, met de negatieve marge die vanaf het eerste jaar met gegevens via de jaargrenzen
+ * is doorgeschoven. Geef alle gegevens mee (alle jaren), de functie filtert per jaar.
+ */
+export function quarterSummaryFrom(
+  year: number,
+  payouts: PayoutSpecLike[],
+  cardmarket: { month: string; purchases: number }[],
+  other: { date: string; amount: number }[],
+): QuarterRow[] {
+  const years = [
+    ...payouts.map((p) => Number(p.date.slice(0, 4))),
+    ...cardmarket.map((c) => Number(c.month.slice(0, 4))),
+    ...other.map((o) => Number(o.date.slice(0, 4))),
+  ];
+  const first = years.length ? Math.min(...years, year) : year;
+  let carry = 0;
+  for (let y = first; y < year; y++) {
+    const rows = quarterSummary(y, payouts, cardmarket, other, carry);
+    carry = rows[3].carriedOut;
+  }
+  return quarterSummary(year, payouts, cardmarket, other, carry);
 }
 
 /** Tekst om in Jortt te plakken of te bewaren: één regel per onderdeel. */
