@@ -3229,16 +3229,19 @@ model ShopifyPayoutSpec {
   @@index([date])
 }
 
-// Inkoop bij Cardmarket per maand (alleen particulieren). Inkoop = overgemaakt - (eindsaldo - beginsaldo).
-// Beginsaldo = eindsaldo van de vorige maand; startBalance alleen voor de eerste ingevoerde maand.
-model CardmarketMonth {
-  month        String   @id // "2026-11"
-  deposits     Float    // overgemaakt naar Cardmarket in die maand
-  endBalance   Float    // Cardmarket-saldo aan het eind van de maand
-  startBalance Float?   // alleen als er geen vorige maand is ingevoerd
-  note         String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+// Inkoop bij Cardmarket (alleen particulieren), als losse regels: een SALDO op een datum (bv. elke 1e van de
+// maand) en elke STORTING vanaf de bank. Inkoop tussen twee saldo's = stortingen ertussen - (nieuw - oud saldo),
+// naar verhouding van de dagen over de maanden verdeeld (vervangt CardmarketMonth, 2026-12-04).
+model CardmarketEntry {
+  id          String   @id @default(cuid())
+  date        DateTime // datum (12:00 UTC)
+  kind        String   // BALANCE | DEPOSIT
+  amount      Float
+  note        String?
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([date])
 }
 
 // Overige inkoop van margegoederen: collecties in de winkel e.d. (per inkoopbon).

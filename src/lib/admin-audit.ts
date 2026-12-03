@@ -84,8 +84,8 @@ export type AdminAction =
   | "REVOKE_TIER"
   // Webshop-margeregeling (2026-12-04)
   | "SYNC_PAYOUT_SPECS"
-  | "SAVE_CARDMARKET_MONTH"
-  | "DELETE_CARDMARKET_MONTH"
+  | "SAVE_CARDMARKET_ENTRY"
+  | "DELETE_CARDMARKET_ENTRY"
   | "SAVE_MARGIN_PURCHASE"
   | "DELETE_MARGIN_PURCHASE";
 
@@ -122,7 +122,7 @@ export type AdminTargetType =
   | "TESTIMONIAL"
   | "BULK_PRICE"
   | "SHOPIFY_PAYOUT"
-  | "CARDMARKET_MONTH"
+  | "CARDMARKET_ENTRY"
   | "MARGIN_PURCHASE";
 
 /**

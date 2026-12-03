@@ -2,7 +2,7 @@ import { Coins, Landmark, Percent, ShoppingBag } from "lucide-react";
 import { requireAdminPage } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
 import { isShopifyConfigured } from "@/lib/webshop/shopify-admin";
-import { cardmarketPurchases, quarterSummaryFrom, round2 } from "@/lib/webshop/margin-config";
+import { cardmarketPeriods, quarterSummaryFrom, round2 } from "@/lib/webshop/margin-config";
 import { Link } from "@/i18n/navigation";
 import { DashboardPageHeader } from "@/components/dashboard/ui/page-header";
 import { DashboardSection } from "@/components/dashboard/ui/section";
@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/dashboard/ui/empty-state";
 import { StatCard } from "@/components/dashboard/ui/stat-card";
 import { Callout } from "@/components/dashboard/ui/callout";
 import { PILL_BTN_SM, PILL_INK, TABLE_CELL, TABLE_HEAD } from "@/components/ploy/tile-styles";
-import { CardmarketMonths, MarginPurchases, PayoutTable, SyncPayoutsButton } from "@/components/admin/webshop-margin/margin-client";
+import { CardmarketLedger, MarginPurchases, PayoutTable, SyncPayoutsButton } from "@/components/admin/webshop-margin/margin-client";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -33,19 +33,19 @@ export default async function AdminWebshopMarginPage({ searchParams }: { searchP
   const year = /^\d{4}$/.test(jaar ?? "") ? Number(jaar) : Number(today.slice(0, 4));
 
   // alle jaren ophalen: een negatieve marge schuift door over de jaargrens (akkoord boekhouder)
-  const [allSpecs, months, allPurchases] = await Promise.all([
+  const [allSpecs, cmEntries, allPurchases] = await Promise.all([
     prisma.shopifyPayoutSpec.findMany({ orderBy: { date: "desc" } }),
-    prisma.cardmarketMonth.findMany({ orderBy: { month: "asc" } }),
+    prisma.cardmarketEntry.findMany({ orderBy: [{ date: "desc" }, { createdAt: "desc" }] }),
     prisma.marginPurchase.findMany({ orderBy: { date: "desc" } }),
   ]);
   const specs = allSpecs.filter((s) => s.date.startsWith(String(year)));
   const years = [...new Set([...allSpecs.map((s) => Number(s.date.slice(0, 4))), Number(today.slice(0, 4))])].sort();
 
-  const cmAll = cardmarketPurchases(months);
-  const cmYear = cmAll.filter((m) => m.month.startsWith(String(year)));
+  const cmRows = cmEntries.map((e) => ({ id: e.id, date: e.date.toISOString().slice(0, 10), kind: e.kind, amount: e.amount }));
+  const cm = cardmarketPeriods(cmRows);
   const allOther = allPurchases.map((p) => ({ id: p.id, date: p.date.toISOString().slice(0, 10), source: p.source, description: p.description, amount: p.amount }));
   const otherRows = allOther.filter((p) => p.date.startsWith(String(year)));
-  const quarters = quarterSummaryFrom(year, allSpecs, cmAll, allOther);
+  const quarters = quarterSummaryFrom(year, allSpecs, cm.byMonth, allOther);
   const totals = {
     marginRevenue: round2(quarters.reduce((a, q) => a + q.marginRevenue, 0)),
     purchases: round2(quarters.reduce((a, q) => a + q.purchases, 0)),
@@ -53,7 +53,6 @@ export default async function AdminWebshopMarginPage({ searchParams }: { searchP
     vatWithout: round2(quarters.reduce((a, q) => a + q.vatWithoutScheme, 0)),
   };
   const currentQuarter = Math.floor((Number(today.slice(5, 7)) - 1) / 3) + 1;
-  const hasEarlierThanYear = months.some((m) => m.month < `${year}-01`);
 
   return (
     <div className="space-y-6">
@@ -91,7 +90,7 @@ export default async function AdminWebshopMarginPage({ searchParams }: { searchP
         description="Btw = (omzet margekaarten − inkoop margegoederen) × 21/121. Een negatieve marge schuift door naar het volgende kwartaal, ook over de jaargrens heen. Zolang de inkoop niet is ingevuld, is de btw hier te hoog."
         contentClassName="px-0 pb-0 pt-4 sm:px-0 sm:pb-0"
       >
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-sm tabular-nums">
             <thead className={cn(TABLE_HEAD, "bg-[var(--background)]")}>
               <tr>
@@ -150,13 +149,9 @@ export default async function AdminWebshopMarginPage({ searchParams }: { searchP
 
       <DashboardSection
         title="Inkoop Cardmarket"
-        description="Per maand wat je naar Cardmarket hebt overgemaakt en je saldo aan het eind van de maand. Inkoop = overgemaakt − (eindsaldo − beginsaldo). Alleen voor aankopen bij particulieren."
+        description="Alleen aankopen bij particulieren. Vul aan het begin van de maand je saldo in en elke storting wanneer je hem doet. Inkoop tussen twee saldo's = gestort − (nieuw saldo − oud saldo)."
       >
-        <CardmarketMonths
-          rows={[...cmYear].reverse().map((m) => ({ month: m.month, deposits: m.deposits, endBalance: m.endBalance, startBalance: m.startBalance, begin: m.begin, purchases: m.purchases, note: months.find((x) => x.month === m.month)?.note ?? null }))}
-          defaultMonth={today.slice(0, 7)}
-          hasEarlier={hasEarlierThanYear}
-        />
+        <CardmarketLedger entries={cmRows} periods={cm.periods} open={cm.open} defaultDate={today} />
       </DashboardSection>
 
       <DashboardSection title="Overige inkoop" description="Collecties uit de winkel en andere inkoop van particulieren, per inkoopbon. Bewaar de bon zelf bij je administratie.">

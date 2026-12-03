@@ -29,38 +29,35 @@ export async function syncPayoutsAction() {
   }
 }
 
-const monthSchema = z.object({
-  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Kies een maand"),
-  deposits: money,
-  endBalance: money,
-  startBalance: z.union([money, z.literal("")]).optional(),
+const entrySchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Kies een datum"),
+  kind: z.enum(["BALANCE", "DEPOSIT"]),
+  amount: money,
   note: z.string().trim().max(200).optional(),
 });
 
-export async function saveCardmarketMonth(input: unknown) {
+/** Cardmarket-regel: een saldo op een datum of een storting vanaf de bank. */
+export async function saveCardmarketEntry(input: unknown) {
   const { adminId } = await requireAdmin();
-  const parsed = monthSchema.safeParse(input);
+  const parsed = entrySchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ongeldige invoer" };
   const d = parsed.data;
-  const startBalance = d.startBalance === "" || d.startBalance === undefined ? null : Math.round(d.startBalance * 100) / 100;
-  const data = {
-    deposits: Math.round(d.deposits * 100) / 100,
-    endBalance: Math.round(d.endBalance * 100) / 100,
-    startBalance,
-    note: d.note || null,
-  };
-  await prisma.cardmarketMonth.upsert({ where: { month: d.month }, create: { month: d.month, ...data }, update: data });
-  await logAdminAction({ adminId, action: "SAVE_CARDMARKET_MONTH", targetType: "CARDMARKET_MONTH", targetId: d.month, metadata: data });
+  if (d.kind === "DEPOSIT" && d.amount <= 0) return { error: "Een storting moet groter dan 0 zijn" };
+  if (d.kind === "BALANCE" && d.amount < 0) return { error: "Een saldo kan niet negatief zijn" };
+  const row = await prisma.cardmarketEntry.create({
+    data: { date: new Date(`${d.date}T12:00:00Z`), kind: d.kind, amount: Math.round(d.amount * 100) / 100, note: d.note || null, createdById: adminId },
+  });
+  await logAdminAction({ adminId, action: "SAVE_CARDMARKET_ENTRY", targetType: "CARDMARKET_ENTRY", targetId: row.id, metadata: { date: d.date, kind: d.kind, amount: row.amount } });
   revalidatePath(PATH);
   return { success: true as const };
 }
 
-export async function deleteCardmarketMonth(month: string) {
+export async function deleteCardmarketEntry(id: string) {
   const { adminId } = await requireAdmin();
-  const existing = await prisma.cardmarketMonth.findUnique({ where: { month } });
-  if (!existing) return { error: "Maand niet gevonden" };
-  await prisma.cardmarketMonth.delete({ where: { month } });
-  await logAdminAction({ adminId, action: "DELETE_CARDMARKET_MONTH", targetType: "CARDMARKET_MONTH", targetId: month, metadata: { deposits: existing.deposits, endBalance: existing.endBalance } });
+  const existing = await prisma.cardmarketEntry.findUnique({ where: { id } });
+  if (!existing) return { error: "Regel niet gevonden" };
+  await prisma.cardmarketEntry.delete({ where: { id } });
+  await logAdminAction({ adminId, action: "DELETE_CARDMARKET_ENTRY", targetType: "CARDMARKET_ENTRY", targetId: id, metadata: { date: existing.date.toISOString().slice(0, 10), kind: existing.kind, amount: existing.amount } });
   revalidatePath(PATH);
   return { success: true as const };
 }

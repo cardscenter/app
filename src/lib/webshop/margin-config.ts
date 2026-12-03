@@ -71,22 +71,57 @@ export function payoutLines(p: PayoutSpecLike) {
   ].filter((l) => Math.abs(l.amount) >= 0.005);
 }
 
-export interface CardmarketMonthLike {
-  month: string; // "2026-11"
-  deposits: number;
-  endBalance: number;
-  startBalance: number | null;
+export interface CardmarketEntryLike {
+  id?: string;
+  date: string; // "2026-11-01"
+  kind: "BALANCE" | "DEPOSIT" | string;
+  amount: number;
 }
 
-/** Inkoop per Cardmarket-maand: overgemaakt - (eindsaldo - beginsaldo). Beginsaldo = eindsaldo vorige ingevoerde maand. */
-export function cardmarketPurchases(months: CardmarketMonthLike[]) {
-  const sorted = [...months].sort((a, b) => a.month.localeCompare(b.month));
-  let prevEnd: number | null = null;
-  return sorted.map((m) => {
-    const begin = prevEnd ?? m.startBalance ?? 0;
-    prevEnd = m.endBalance;
-    return { ...m, begin: round2(begin), purchases: round2(m.deposits - (m.endBalance - begin)) };
-  });
+export interface CardmarketPeriod {
+  from: string; // datum oud saldo
+  to: string; // datum nieuw saldo
+  startBalance: number;
+  endBalance: number;
+  deposits: number;
+  purchases: number; // stortingen - (nieuw - oud saldo)
+}
+
+const DAY = 86_400_000;
+const dayNum = (iso: string) => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / DAY);
+const isoOf = (n: number) => new Date(n * DAY).toISOString().slice(0, 10);
+
+/**
+ * Cardmarket-inkoop uit losse regels: per periode tussen twee saldo's is de inkoop de stortingen in die periode
+ * min de toename van het saldo. Een storting op dezelfde dag als een saldo telt bij de periode die met dat saldo
+ * begint (vul het saldo dus in vóór de storting van die dag). Stortingen na het laatste saldo staan in `open`.
+ * `byMonth` verdeelt de inkoop van elke periode naar verhouding van de dagen over de maanden.
+ */
+export function cardmarketPeriods(entries: CardmarketEntryLike[]) {
+  const balances = entries.filter((e) => e.kind === "BALANCE").sort((a, b) => a.date.localeCompare(b.date));
+  const deposits = entries.filter((e) => e.kind === "DEPOSIT");
+  const periods: CardmarketPeriod[] = [];
+  for (let i = 1; i < balances.length; i++) {
+    const a = balances[i - 1], b = balances[i];
+    const dep = deposits.filter((d) => d.date >= a.date && d.date < b.date).reduce((s, d) => s + d.amount, 0);
+    periods.push({ from: a.date, to: b.date, startBalance: a.amount, endBalance: b.amount, deposits: round2(dep), purchases: round2(dep - (b.amount - a.amount)) });
+  }
+  const last = balances.at(-1);
+  const openDeposits = deposits.filter((d) => !last || d.date >= last.date);
+  const open = { since: last?.date ?? null, balance: last?.amount ?? null, deposits: round2(openDeposits.reduce((s, d) => s + d.amount, 0)), count: openDeposits.length };
+  const byMonth = new Map<string, number>();
+  for (const p of periods) {
+    const d0 = dayNum(p.from), d1 = dayNum(p.to), days = Math.max(1, d1 - d0);
+    for (let d = d0; d < Math.max(d1, d0 + 1); d++) {
+      const m = isoOf(d).slice(0, 7);
+      byMonth.set(m, (byMonth.get(m) ?? 0) + p.purchases / days);
+    }
+  }
+  return {
+    periods,
+    open,
+    byMonth: [...byMonth.entries()].sort().map(([month, purchases]) => ({ month, purchases: round2(purchases) })),
+  };
 }
 
 export interface QuarterRow {

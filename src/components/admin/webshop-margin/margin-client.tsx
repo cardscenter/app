@@ -7,14 +7,16 @@ import { Check, ChevronDown, Copy, RefreshCw, Trash2 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { INPUT, LABEL, PILL_BTN_SM, SELECT, TABLE_CELL, TABLE_HEAD } from "@/components/ploy/tile-styles";
 import { cn } from "@/lib/utils";
+import { Callout } from "@/components/dashboard/ui/callout";
 import { payoutClipboardText, payoutLines, type PayoutSpecLike } from "@/lib/webshop/margin-config";
 import {
-  deleteCardmarketMonth,
+  deleteCardmarketEntry,
   deleteMarginPurchase,
-  saveCardmarketMonth,
+  saveCardmarketEntry,
   saveMarginPurchase,
   syncPayoutsAction,
 } from "@/actions/admin/webshop-margin";
+import type { CardmarketPeriod } from "@/lib/webshop/margin-config";
 
 const eur = (n: number) => new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" }).format(n);
 const eurPlain = (n: number) => new Intl.NumberFormat("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
@@ -67,7 +69,7 @@ export function PayoutTable({ rows }: { rows: (PayoutSpecLike & { id: string; st
     }
   }
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full text-sm">
         <thead className={cn(TABLE_HEAD, "bg-[var(--background)]")}>
           <tr>
@@ -141,90 +143,114 @@ export function PayoutTable({ rows }: { rows: (PayoutSpecLike & { id: string; st
   );
 }
 
-type MonthRow = { month: string; deposits: number; endBalance: number; startBalance: number | null; begin: number; purchases: number; note: string | null };
+type EntryRow = { id: string; date: string; kind: string; amount: number };
+type OpenPeriod = { since: string | null; balance: number | null; deposits: number; count: number };
 
-/** Cardmarket per maand: overgemaakt + eindsaldo; de inkoop rekent de pagina uit. */
-export function CardmarketMonths({ rows, defaultMonth, hasEarlier }: { rows: MonthRow[]; defaultMonth: string; hasEarlier: boolean }) {
+/**
+ * Cardmarket als losse regels: een saldo op een datum (bijv. elke 1e van de maand) en elke storting vanaf de bank.
+ * Tussen twee saldo's rekent de pagina de inkoop uit.
+ */
+export function CardmarketLedger({ entries, periods, open, defaultDate }: { entries: EntryRow[]; periods: CardmarketPeriod[]; open: OpenPeriod; defaultDate: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [form, setForm] = useState({ month: defaultMonth, deposits: "", endBalance: "", startBalance: "", note: "" });
-  const isFirst = !hasEarlier && !rows.some((r) => r.month < form.month);
+  const [form, setForm] = useState({ date: defaultDate, kind: entries.some((e) => e.kind === "BALANCE") ? "DEPOSIT" : "BALANCE", amount: "" });
+  const [showAll, setShowAll] = useState(false);
   function submit(e: React.FormEvent) {
     e.preventDefault();
     start(async () => {
-      const r = await saveCardmarketMonth({ ...form, deposits: form.deposits.replace(",", "."), endBalance: form.endBalance.replace(",", "."), startBalance: form.startBalance.replace(",", ".") });
+      const r = await saveCardmarketEntry({ ...form, amount: form.amount.replace(",", ".") });
       if ("error" in r && r.error) return void toast.error(r.error);
-      toast.success("Maand opgeslagen");
-      setForm({ ...form, deposits: "", endBalance: "", startBalance: "", note: "" });
+      toast.success(form.kind === "BALANCE" ? "Saldo opgeslagen" : "Storting opgeslagen");
+      setForm({ ...form, amount: "" });
       router.refresh();
     });
   }
-  function remove(month: string) {
+  function remove(id: string) {
     start(async () => {
-      const r = await deleteCardmarketMonth(month);
+      const r = await deleteCardmarketEntry(id);
       if ("error" in r && r.error) return void toast.error(r.error);
       router.refresh();
     });
   }
+  const visible = showAll ? entries : entries.slice(0, 8);
   return (
     <div className="space-y-5">
-      <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
+      <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[170px_160px_160px_auto] lg:items-end">
         <div>
-          <label htmlFor="cm-month" className={LABEL}>Maand</label>
-          <input id="cm-month" type="month" required value={form.month} onChange={(e) => setForm({ ...form, month: e.target.value })} className={INPUT} />
+          <label htmlFor="cm-date" className={LABEL}>Datum</label>
+          <input id="cm-date" type="date" required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className={INPUT} />
         </div>
         <div>
-          <label htmlFor="cm-dep" className={LABEL}>Overgemaakt naar Cardmarket</label>
-          <input id="cm-dep" inputMode="decimal" required placeholder="0,00" value={form.deposits} onChange={(e) => setForm({ ...form, deposits: e.target.value })} className={INPUT} />
+          <label htmlFor="cm-kind" className={LABEL}>Soort</label>
+          <select id="cm-kind" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })} className={SELECT}>
+            <option value="BALANCE">Saldo</option>
+            <option value="DEPOSIT">Storting</option>
+          </select>
         </div>
         <div>
-          <label htmlFor="cm-end" className={LABEL}>Saldo eind van de maand</label>
-          <input id="cm-end" inputMode="decimal" required placeholder="0,00" value={form.endBalance} onChange={(e) => setForm({ ...form, endBalance: e.target.value })} className={INPUT} />
+          <label htmlFor="cm-amount" className={LABEL}>Bedrag</label>
+          <input id="cm-amount" inputMode="decimal" required placeholder="0,00" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className={INPUT} />
         </div>
-        <div>
-          <label htmlFor="cm-start" className={LABEL}>Saldo begin van de maand</label>
-          <input
-            id="cm-start"
-            inputMode="decimal"
-            placeholder={isFirst ? "0,00" : "uit vorige maand"}
-            disabled={!isFirst}
-            value={isFirst ? form.startBalance : ""}
-            onChange={(e) => setForm({ ...form, startBalance: e.target.value })}
-            className={cn(INPUT, !isFirst && "opacity-60")}
-          />
-        </div>
-        <button type="submit" disabled={pending} className={buttonVariants()}>Opslaan</button>
+        <button type="submit" disabled={pending} className={cn(buttonVariants(), "justify-self-start")}>Opslaan</button>
       </form>
-      {rows.length > 0 && (
-        <div className="overflow-x-auto">
+      <p className="text-xs text-muted-foreground">Stort je op dezelfde dag als je het saldo invult, vul dan het saldo van vóór de storting in.</p>
+
+      {open.since && (
+        <Callout tone="blue" title={`Lopende periode sinds ${dateNl(open.since)}`}>
+          Saldo toen {eur(open.balance ?? 0)}, sindsdien {open.count} storting{open.count === 1 ? "" : "en"} ({eur(open.deposits)}). De inkoop van deze periode verschijnt zodra je het volgende saldo invult.
+        </Callout>
+      )}
+      {!open.since && entries.length > 0 && (
+        <Callout tone="yellow" title="Nog geen saldo ingevuld">Vul een saldo in; vanaf het tweede saldo rekent de pagina de inkoop uit.</Callout>
+      )}
+
+      {periods.length > 0 && (
+        <div className="relative overflow-x-auto">
           <table className="w-full text-sm tabular-nums">
             <thead className={cn(TABLE_HEAD, "bg-[var(--background)]")}>
               <tr>
-                <th className={TABLE_CELL}>Maand</th>
-                <th className={cn(TABLE_CELL, "text-right")}>Beginsaldo</th>
-                <th className={cn(TABLE_CELL, "text-right")}>Overgemaakt</th>
-                <th className={cn(TABLE_CELL, "text-right")}>Eindsaldo</th>
+                <th className={TABLE_CELL}>Periode</th>
+                <th className={cn(TABLE_CELL, "text-right")}>Saldo begin</th>
+                <th className={cn(TABLE_CELL, "text-right")}>Gestort</th>
+                <th className={cn(TABLE_CELL, "text-right")}>Saldo eind</th>
                 <th className={cn(TABLE_CELL, "text-right")}>Inkoop</th>
-                <th className={TABLE_CELL}><span className="sr-only">Acties</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {rows.map((r) => (
-                <tr key={r.month}>
-                  <td className="px-4 py-3 font-semibold">{new Intl.DateTimeFormat("nl-NL", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${r.month}-15T12:00:00Z`))}</td>
-                  <td className="px-4 py-3 text-right text-muted-foreground">{eur(r.begin)}</td>
-                  <td className="px-4 py-3 text-right">{eur(r.deposits)}</td>
-                  <td className="px-4 py-3 text-right">{eur(r.endBalance)}</td>
-                  <td className={cn("px-4 py-3 text-right font-semibold", r.purchases < 0 && "text-destructive")}>{eur(r.purchases)}</td>
-                  <td className="px-4 py-3 text-right">
-                    <button type="button" onClick={() => remove(r.month)} disabled={pending} className={PILL_BTN_SM} aria-label={`${r.month} verwijderen`}>
-                      <Trash2 className="size-3.5" />
-                    </button>
-                  </td>
+              {[...periods].reverse().map((p) => (
+                <tr key={`${p.from}-${p.to}`}>
+                  <td className="whitespace-nowrap px-4 py-3 font-semibold">{dateNl(p.from)} tot {dateNl(p.to)}</td>
+                  <td className="px-4 py-3 text-right text-muted-foreground">{eur(p.startBalance)}</td>
+                  <td className="px-4 py-3 text-right">{eur(p.deposits)}</td>
+                  <td className="px-4 py-3 text-right text-muted-foreground">{eur(p.endBalance)}</td>
+                  <td className={cn("px-4 py-3 text-right font-semibold", p.purchases < 0 && "text-destructive")}>{eur(p.purchases)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {entries.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold">Ingevoerde regels</h3>
+          <ul className="divide-y divide-border rounded-[10px] border border-border">
+            {visible.map((e) => (
+              <li key={e.id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm tabular-nums">
+                <span className="w-28 shrink-0 text-muted-foreground">{dateNl(e.date)}</span>
+                <span className="flex-1">{e.kind === "BALANCE" ? "Saldo" : "Storting"}</span>
+                <span className="font-semibold">{eur(e.amount)}</span>
+                <button type="button" onClick={() => remove(e.id)} disabled={pending} className={PILL_BTN_SM} aria-label="Regel verwijderen">
+                  <Trash2 className="size-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {entries.length > 8 && (
+            <button type="button" onClick={() => setShowAll(!showAll)} className={PILL_BTN_SM}>
+              {showAll ? "Minder tonen" : `Alle ${entries.length} regels tonen`}
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -277,10 +303,10 @@ export function MarginPurchases({ rows, defaultDate }: { rows: PurchaseRow[]; de
           <label htmlFor="mp-amount" className={LABEL}>Bedrag</label>
           <input id="mp-amount" inputMode="decimal" required placeholder="0,00" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className={INPUT} />
         </div>
-        <button type="submit" disabled={pending} className={buttonVariants()}>Toevoegen</button>
+        <button type="submit" disabled={pending} className={cn(buttonVariants(), "justify-self-start")}>Toevoegen</button>
       </form>
       {rows.length > 0 && (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-sm tabular-nums">
             <thead className={cn(TABLE_HEAD, "bg-[var(--background)]")}>
               <tr>

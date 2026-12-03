@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardmarketPurchases, isMarginLine, payoutLines, quarterSummary, quarterSummaryFrom, VAT_FRACTION } from "@/lib/webshop/margin-config";
+import { cardmarketPeriods, isMarginLine, payoutLines, quarterSummary, quarterSummaryFrom, VAT_FRACTION } from "@/lib/webshop/margin-config";
 
 const payout = (date: string, marge: number, extra: Partial<Record<string, number>> = {}) => ({
   date, amount: 0, marge, normaal: 0, ship: 0, refundMarge: 0, refundNormaal: 0, refundShip: 0, fees: 0, adjust: 0, other: 0, ...extra,
@@ -14,16 +14,26 @@ describe("isMarginLine", () => {
   it("sealed zonder type is geen marge", () => expect(isMarginLine({ productType: "", title: "Celebrations Booster Pack" })).toBe(false));
 });
 
-describe("cardmarketPurchases", () => {
-  it("inkoop = overgemaakt - (eind - begin), begin uit vorige maand", () => {
-    const r = cardmarketPurchases([
-      { month: "2026-02", deposits: 500, endBalance: 50, startBalance: null },
-      { month: "2026-01", deposits: 1000, endBalance: 100, startBalance: 20 },
+describe("cardmarketPeriods", () => {
+  it("inkoop tussen twee saldo's = stortingen - (nieuw - oud saldo), naar dagen over maanden verdeeld", () => {
+    const r = cardmarketPeriods([
+      { date: "2026-11-01", kind: "BALANCE", amount: 20 },
+      { date: "2026-11-01", kind: "DEPOSIT", amount: 500 }, // zelfde dag als het saldo: telt bij de nieuwe periode
+      { date: "2026-11-20", kind: "DEPOSIT", amount: 400 },
+      { date: "2026-12-01", kind: "BALANCE", amount: 120 },
+      { date: "2026-12-03", kind: "DEPOSIT", amount: 250 },
     ]);
-    expect(r.map((m) => [m.month, m.begin, m.purchases])).toEqual([
-      ["2026-01", 20, 920],
-      ["2026-02", 100, 550],
+    expect(r.periods).toEqual([{ from: "2026-11-01", to: "2026-12-01", startBalance: 20, endBalance: 120, deposits: 900, purchases: 800 }]);
+    expect(r.byMonth).toEqual([{ month: "2026-11", purchases: 800 }]);
+    expect(r.open).toEqual({ since: "2026-12-01", balance: 120, deposits: 250, count: 1 });
+  });
+  it("verdeelt een periode over twee maanden naar verhouding van de dagen", () => {
+    const r = cardmarketPeriods([
+      { date: "2026-03-22", kind: "BALANCE", amount: 0 },
+      { date: "2026-03-22", kind: "DEPOSIT", amount: 200 },
+      { date: "2026-04-11", kind: "BALANCE", amount: 0 },
     ]);
+    expect(r.byMonth).toEqual([{ month: "2026-03", purchases: 100 }, { month: "2026-04", purchases: 100 }]);
   });
 });
 
