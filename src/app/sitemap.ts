@@ -40,11 +40,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE_URL}/nl/ervaringen`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${BASE_URL}/nl/info`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${BASE_URL}/nl/binnenkijken`, changeFrequency: "monthly", priority: 0.5 },
-    // Inkoopservice — de calculators zelf zijn login-gated en staan er niet in.
-    { url: `${BASE_URL}/nl/verkopen`, changeFrequency: "weekly", priority: 0.8 },
-    { url: `${BASE_URL}/nl/verkopen/verpakken`, changeFrequency: "monthly", priority: 0.4 },
-    { url: `${BASE_URL}/nl/verkopen/voorwaarden-bulk`, changeFrequency: "monthly", priority: 0.3 },
-    { url: `${BASE_URL}/nl/verkopen/voorwaarden-losse-kaarten`, changeFrequency: "monthly", priority: 0.3 },
+    // Inkoopservice (/verkopen) staat bewust niet in de sitemap: noindex sinds 2026-12-05,
+    // verkopen loopt via de verkooppagina van de webshop (zie verkopen/layout.tsx).
   ];
 
   // Kaartendatabase verborgen: geen set- en kaart-URL's (ronde G).
