@@ -1,7 +1,8 @@
-import { Archivo, Figtree } from "next/font/google";
+import localFont from "next/font/local";
 
-const archivo = Archivo({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--cc-f-display", display: "swap" });
-const figtree = Figtree({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--cc-f-body", display: "swap" });
+// Lettertypes als bestand in de app (zie src/app/fonts.ts): geen download bij Google tijdens de build
+const archivo = localFont({ src: "../../fonts/archivo-latin.woff2", weight: "100 900", variable: "--cc-f-display", display: "swap" });
+const figtree = localFont({ src: "../../fonts/figtree-latin.woff2", weight: "300 900", variable: "--cc-f-body", display: "swap" });
 
 /**
  * Bestelapp-layout (Community Hub, Fase 4). Staat los van de site: geen
