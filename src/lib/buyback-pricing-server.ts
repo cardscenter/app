@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { isInherentlyFoil, getAvailableVariants, hasReverseHoloSignal } from "@/lib/buyback-pricing";
-import { getPriceDoubt } from "@/lib/buyback-price-check";
+import { isInherentlyFoil, getAvailableVariants, getTrustedPrice, hasReverseHoloSignal } from "@/lib/buyback-pricing";
 import { getMarktprijs, getMarktprijsReverseHolo } from "@/lib/display-price";
 
 /**
@@ -48,8 +47,10 @@ export async function getServerMarketPrice(
 
   if (!card) return null;
 
-  const trusted = (price: number | null, reverse: boolean) =>
-    price != null && price > 0 && !getPriceDoubt(card, price, reverse) ? { price, isReverse: reverse } : null;
+  const trusted = (raw: number | null, reverse: boolean) => {
+    const price = getTrustedPrice(card, raw, reverse);
+    return price != null ? { price, isReverse: reverse } : null;
+  };
   const cardWithReleaseDate = { ...card, releaseDate: card.cardSet?.releaseDate ?? null };
   const isReverse = forceReverse ?? isInherentlyFoil(card.rarity);
 

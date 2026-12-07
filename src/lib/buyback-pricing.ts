@@ -1,7 +1,7 @@
 // ── Constants ────────────────────────────────────────────────────────────────
 
 import { getMarktprijs, getMarktprijsReverseHolo } from "@/lib/display-price";
-import { getPriceDoubt } from "@/lib/buyback-price-check";
+import { getPriceDoubt, US_GAP_DISCOUNT } from "@/lib/buyback-price-check";
 
 // Besluit Youri 2026-12-08: 80% van onze dagprijs, dagprijs = Marktprijs × 0,97. De factor zit alleen in de
 // inkoop, de Marktprijs zelf blijft overal gelijk.
@@ -220,15 +220,27 @@ function variantLabel(rarity: string | null, isReverse: boolean): string {
 }
 
 export interface VariantPrice {
-  /** Marktprijs (RAW, niet de inkoopprijs). Pas `getBuybackPrice()` toe voor inkoop. */
+  /** Marktprijs na de prijscontrole (niet de inkoopprijs). Pas `getBuybackPrice()` toe voor inkoop. */
   price: number;
   isReverse: boolean;
   label: string;
 }
 
 /**
+ * Marktprijs waarmee we inkopen, of null als we hem niet vertrouwen (zie buyback-price-check.ts).
+ * Is de kaart in Amerika een stuk goedkoper maar steunt Europa de prijs, dan gaat er 10% af. Boven het maximum niet:
+ * anders zou een te dure kaart door de korting alsnog onder de grens vallen.
+ */
+export function getTrustedPrice(card: BuybackPriceFields, price: number | null, isReverse: boolean, now?: number): number | null {
+  if (price == null || price <= 0) return null;
+  const doubt = getPriceDoubt(card, price, isReverse, now);
+  if (doubt === "us_lower") return price > MAX_BUYBACK_MARKTPRIJS ? price : Math.round(price * (1 - US_GAP_DISCOUNT) * 100) / 100;
+  return doubt ? null : price;
+}
+
+/**
  * Get available buyback variants for a card.
- * Returns 1 or 2 variants (normal and/or reverse holo) met de RAW Marktprijs.
+ * Returns 1 or 2 variants (normal and/or reverse holo) met de Marktprijs na de prijscontrole.
  *
  * Callers berekenen de inkoopprijs zelf via `getBuybackPrice(variant.price)`.
  * Voor reverse holo gebruikt `getMarktprijsReverseHolo` automatisch een
@@ -244,8 +256,8 @@ export function getAvailableVariants(card: BuybackPriceFields): VariantPrice[] {
   // getMarktprijs valt automatisch terug op TCGPlayer Holofoil als CardMarket
   // data ontbreekt — nodig voor oude Holo Rares zoals Call of Legends Clefable
   // of Battle Styles Octillery die alleen TP-data hebben.
-  const primary = getMarktprijs(card);
-  if (primary != null && primary > 0 && !getPriceDoubt(card, primary, false)) {
+  const primary = getTrustedPrice(card, getMarktprijs(card), false);
+  if (primary != null) {
     variants.push({
       price: primary,
       isReverse: false,
@@ -258,8 +270,8 @@ export function getAvailableVariants(card: BuybackPriceFields): VariantPrice[] {
   // Kan ook op inherently-foil kaarten voorkomen (Holo Rare Octillery heeft
   // variants.reverse=true én TP-Reverse pricing).
   if (hasReverseHoloSignal(card)) {
-    const rhMarktprijs = getMarktprijsReverseHolo(card);
-    if (rhMarktprijs != null && rhMarktprijs > 0 && !getPriceDoubt(card, rhMarktprijs, true)) {
+    const rhMarktprijs = getTrustedPrice(card, getMarktprijsReverseHolo(card), true);
+    if (rhMarktprijs != null) {
       variants.push({ price: rhMarktprijs, isReverse: true, label: variantLabel(card.rarity, true) });
     }
   }

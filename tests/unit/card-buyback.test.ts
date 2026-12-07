@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getPriceDoubt } from "@/lib/buyback-price-check";
-import { getAvailableVariants, getBuybackPrice } from "@/lib/buyback-pricing";
+import { getAvailableVariants, getBuybackPrice, getTrustedPrice } from "@/lib/buyback-pricing";
 import { CARD_BUYBACK_TERMS } from "@/lib/webshop/card-buyback-terms";
 import { REPRINT_SETS, printedKey, printedNumber, sameCardName } from "@/lib/pokewallet/reprint-sets";
 import { calculateCardBuyback, cardBuybackSchema, cardImage, cardLabel, type CardCatalog } from "@/lib/webshop/card-buyback-config";
@@ -11,6 +11,19 @@ const fresh = { priceUpdatedAt: "2026-12-07T03:21:12Z" };
 describe("controle op foute marktprijzen", () => {
   it("Golisopod GX: marktprijs ver boven TCGplayer", () => {
     expect(getPriceDoubt({ ...fresh, priceAvg30: 18.57, priceTcgplayerHolofoilMarket: 5.09 }, 11.03, false, NOW)).toBe("deviates");
+  });
+  it("in Amerika goedkoper maar Europa steunt de prijs: 10% eraf", () => {
+    const pikachu = { ...fresh, rarity: "Promo", priceAvg: 33.99, priceReverseAvg: null, priceAvg7: 36.67, priceAvg30: 30.75, priceTcgplayerHolofoilMarket: 14.27 };
+    expect(getPriceDoubt(pikachu, 24.24, false, NOW)).toBe("us_lower");
+    expect(getTrustedPrice(pikachu, 24.24, false, NOW)).toBe(21.82);
+    // boven het maximum geen korting, anders komt hij alsnog onder de 50 euro
+    expect(getTrustedPrice({ ...pikachu, priceAvg7: 60, priceAvg30: 60, priceTcgplayerHolofoilMarket: 33 }, 52, false, NOW)).toBe(52);
+  });
+  it("in Amerika goedkoper en Europa steunt de prijs niet: niet inkopen", () => {
+    const entei = { ...fresh, priceAvg7: 91.36, priceAvg30: 33.99, priceTcgplayerHolofoilMarket: 27.8 };
+    expect(getPriceDoubt(entei, 49.97, false, NOW)).toBe("deviates");
+    expect(getPriceDoubt({ ...entei, priceAvg7: null, priceAvg30: 60 }, 49.97, false, NOW)).toBe("deviates");
+    expect(getPriceDoubt({ ...entei, priceAvg30: 60, priceTcgplayerHolofoilMarket: 20 }, 49.97, false, NOW)).toBe("deviates");
   });
   it("ver boven het 30-daags gemiddelde", () => {
     expect(getPriceDoubt({ ...fresh, priceAvg30: 3, priceTcgplayerHolofoilMarket: 16 }, 15, false, NOW)).toBe("deviates");
