@@ -10,8 +10,8 @@ import { isValidIbanFormat } from "@/lib/validations/iban";
 /** ok = kopen we in, bulk = gaat via de bulkcalculator, no = kopen we nu niet in (te duur, geen of twijfelachtige prijs) */
 export const CARD_STATE = { ok: 0, bulk: 1, no: 2 } as const;
 
-/** [id, naam, nummer, index in sets, rariteit, inkoopprijs in centen, status, beeld] */
-export type CatalogCard = [string, string, string, number, string, number, 0 | 1 | 2, string];
+/** [id, naam, nummer, index in sets, inkoopprijs in centen, status, beeld] */
+export type CatalogCard = [string, string, string, number, number, 0 | 1 | 2, string];
 /** [setcode, naam, releasedatum, aantal kaarten in de set of ""] */
 export type CatalogSet = [string, string, string, string];
 
@@ -19,6 +19,7 @@ export interface CardCatalog {
   /** vingerafdruk van de prijzen; verandert die, dan haalt de pagina de lijst opnieuw op */
   v: string;
   rules: { rate: number; min: number; maxQty: number };
+  terms: { version: string; text: [string, string[]][] };
   cdn: string;
   app: string;
   sets: CatalogSet[];
@@ -42,6 +43,8 @@ export const cardBuybackSchema = z.object({
   english: z.literal(true),
   genuine: z.literal(true),
   terms: z.literal(true),
+  /** versie van de verkoopvoorwaarden die de klant zag */
+  termsVersion: z.string().max(40),
   items: z.array(z.tuple([z.string().min(1).max(60), z.number().int().min(1).max(MAX_COPIES_PER_CARD)])).min(1).max(500)
     .refine((l) => new Set(l.map((x) => x[0])).size === l.length, "dubbel"),
   /** het bedrag dat de klant zag; wijkt het af, dan versturen we niets en ververst de pagina de prijzen */
@@ -74,10 +77,10 @@ export function calculateCardBuyback(catalog: CardCatalog, items: [string, numbe
   const calc: BuybackCalc = { lines: [], totalCents: 0, count: 0, refused: [] };
   for (const [id, qty] of items) {
     const c = byId.get(id);
-    if (!c || c[6] !== CARD_STATE.ok || c[5] <= 0) { calc.refused.push(id); continue; }
+    if (!c || c[5] !== CARD_STATE.ok || c[4] <= 0) { calc.refused.push(id); continue; }
     const set = catalog.sets[c[3]];
-    calc.lines.push({ id, name: c[1], set: set[1], label: cardLabel(c[2], set[3]), qty, unitCents: c[5], img: cardImage(catalog, c[7]) });
-    calc.totalCents += c[5] * qty;
+    calc.lines.push({ id, name: c[1], set: set[1], label: cardLabel(c[2], set[3]), qty, unitCents: c[4], img: cardImage(catalog, c[6]) });
+    calc.totalCents += c[4] * qty;
     calc.count += qty;
   }
   return calc;

@@ -4,7 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { getCardImageUrl } from "@/lib/card-image";
 import { getAppUrl } from "@/lib/email/layout";
 import { BUYBACK_ERA_START, checkBuybackEligibility, getAvailableVariants, getBuybackPrice, isBulkOnlyRarity } from "@/lib/buyback-pricing";
+import { printedKey, printedNumber } from "@/lib/pokewallet/reprint-sets";
 import { CARD_BUYBACK_RULES, CARD_STATE, type CardCatalog, type CatalogCard, type CatalogSet } from "./card-buyback-config";
+import { CARD_BUYBACK_TERMS, TERMS_VERSION } from "./card-buyback-terms";
 import images from "./card-images.json";
 import { hits } from "./rate-limit";
 
@@ -23,8 +25,8 @@ const IMAGES = images as unknown as { totals: Record<string, string>; stills: Re
 
 const g = globalThis as unknown as { __cardCatalog?: { data: CardCatalog; at: number }; __cardCatalogBusy?: Promise<CardCatalog> };
 
-function pickImage(setCode: string, card: { name: string; localId: string | null; imageUrl: string | null; imageUrlFull: string | null; imageMirrorKey: string | null }): string {
-  const still = IMAGES.stills[setCode]?.[bare(card.localId ?? "")];
+function pickImage(setCode: string, card: { name: string; localId: string | null; imageUrl: string | null; imageUrlFull: string | null; imageMirrorKey: string | null }, printed: string | null): string {
+  const still = IMAGES.stills[setCode]?.[printed ? printedKey(printed) : bare(card.localId ?? "")];
   if (still) {
     const a = still[1], b = norm(card.name);
     if (a.includes(b) || b.includes(a)) return `s${still[0]}`;
@@ -53,7 +55,9 @@ async function buildCatalog(): Promise<CardCatalog> {
     const code = set.tcgdexSetId ?? set.id;
     let i = index.get(set.id);
     if (i === undefined) { i = sets.length; index.set(set.id, i); sets.push([code, set.name, set.releaseDate ?? "", IMAGES.totals[norm(set.name)] ?? ""]); }
-    let state: CatalogCard[6] = CARD_STATE.no, cents = 0;
+    // herdrukken tonen we met het nummer dat op de kaart staat (004/102)
+    const printed = printedNumber(set.tcgdexSetId, c.localId);
+    let state: CatalogCard[5] = CARD_STATE.no, cents = 0;
     if (isBulkOnlyRarity(c.rarity)) state = CARD_STATE.bulk;
     else {
       // alleen de gewone uitvoering; een twijfelachtige prijs valt hier al weg (buyback-price-check.ts)
@@ -63,10 +67,10 @@ async function buildCatalog(): Promise<CardCatalog> {
         if (cents > 0) state = CARD_STATE.ok;
       }
     }
-    cards.push([c.id, c.name, c.localId, i, c.rarity ?? "", cents, state, pickImage(code, c)]);
+    cards.push([c.id, c.name, printed ?? c.localId, i, cents, state, pickImage(code, c, printed)]);
   }
-  const v = createHash("sha1").update(JSON.stringify([CARD_BUYBACK_RULES, cards.map((c) => [c[0], c[5], c[6]])])).digest("hex").slice(0, 12);
-  return { v, rules: CARD_BUYBACK_RULES, cdn: CDN, app: getAppUrl(), sets, cards };
+  const v = createHash("sha1").update(JSON.stringify([CARD_BUYBACK_RULES, cards.map((c) => [c[0], c[4], c[5]])])).digest("hex").slice(0, 12);
+  return { v, rules: CARD_BUYBACK_RULES, terms: { version: TERMS_VERSION, text: CARD_BUYBACK_TERMS }, cdn: CDN, app: getAppUrl(), sets, cards };
 }
 
 export async function getCardCatalog(): Promise<CardCatalog> {

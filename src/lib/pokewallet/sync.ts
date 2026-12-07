@@ -11,6 +11,7 @@ import {
   normalizeCardNumber,
   type PatternVariantPricing,
 } from "./pricing";
+import { REPRINT_SETS, printedKey, sameCardName, type ReprintSet } from "./reprint-sets";
 import { GALLERY_SUBSET_MAPPING, type GallerySubset } from "./set-mapping";
 import type { PokewalletCard } from "./types";
 
@@ -73,7 +74,7 @@ export async function syncSetByPokewalletId(cardSetId: string): Promise<SyncResu
   const set = await withRetry(() =>
     prisma.cardSet.findUnique({
       where: { id: cardSetId },
-      select: { id: true, name: true, pokewalletSetId: true },
+      select: { id: true, name: true, pokewalletSetId: true, tcgdexSetId: true },
     }),
   );
   if (!set?.pokewalletSetId) {
@@ -98,9 +99,11 @@ export async function syncSetByPokewalletId(cardSetId: string): Promise<SyncResu
     }
   }
 
+  // Herdrukken (Classic Collection) mogen hier niet op nummer gekoppeld worden, zie reprint-sets.ts
+  const reprints = set.tcgdexSetId ? REPRINT_SETS[set.tcgdexSetId] : undefined;
   const dbCards = await withRetry(() =>
     prisma.card.findMany({
-      where: { cardSetId: set.id },
+      where: { cardSetId: set.id, ...(reprints ? { NOT: { localId: { in: Object.keys(reprints.printed) } } } : {}) },
       select: {
         id: true, localId: true, name: true, pokewalletId: true, rarity: true,
         priceOverrideAvg: true, priceOverrideReverseAvg: true,
@@ -279,6 +282,11 @@ export async function syncSetByPokewalletId(cardSetId: string): Promise<SyncResu
   const gResult = gallery
     ? await syncGallerySubset(set.id, gallery)
     : { matched: 0, unmatched: 0 };
+  if (reprints) {
+    const r = await syncReprints(set.id, reprints);
+    gResult.matched += r.matched;
+    gResult.unmatched += r.unmatched;
+  }
 
   return {
     setId: set.id,
@@ -349,6 +357,42 @@ async function syncGallerySubset(
     pwByNum.get(num)!.push(pw);
   }
 
+  return writeSubset(dbCards, (c) => pwByNum.get(stripPrefix(c.localId)) ?? []);
+}
+
+/**
+ * Herdrukken (Classic Collection) koppelen op het gedrukte nummer EN de naam. Klopt de naam niet, dan slaan we de kaart
+ * over: liever geen prijs dan die van een andere kaart.
+ */
+async function syncReprints(cardSetId: string, def: ReprintSet): Promise<{ matched: number; unmatched: number }> {
+  const pwCards = await fetchAllPagesForSet(def.pokewalletSetId);
+  if (pwCards.length === 0) return { matched: 0, unmatched: 0 };
+  const dbCards = await withRetry(() =>
+    prisma.card.findMany({ where: { cardSetId, localId: { in: Object.keys(def.printed) } }, select: SUBSET_SELECT }),
+  );
+  const byNum = new Map<string, PokewalletCard[]>();
+  for (const pw of pwCards) {
+    if (!pw.card_info.card_number?.includes("/")) continue;
+    const k = printedKey(pw.card_info.card_number);
+    byNum.set(k, [...(byNum.get(k) ?? []), pw]);
+  }
+  return writeSubset(dbCards, (c) => (byNum.get(printedKey(def.printed[c.localId ?? ""])) ?? []).filter((pw) => sameCardName(pw.card_info.name, c.name)));
+}
+
+const SUBSET_SELECT = {
+  id: true, localId: true, name: true, pokewalletId: true, rarity: true,
+  priceOverrideAvg: true, priceOverrideReverseAvg: true,
+} as const;
+interface SubsetCard {
+  id: string; localId: string | null; name: string; pokewalletId: string | null; rarity: string | null;
+  priceOverrideAvg: number | null; priceOverrideReverseAvg: number | null;
+}
+
+/** Prijzen en dagsnapshot wegschrijven voor een deel van een set; `candidatesFor` bepaalt de koppeling. */
+async function writeSubset(
+  dbCards: SubsetCard[],
+  candidatesFor: (card: SubsetCard) => PokewalletCard[],
+): Promise<{ matched: number; unmatched: number }> {
   const claimedPwIds = new Set<string>();
   const existing = await withRetry(() =>
     prisma.card.findMany({
@@ -370,8 +414,7 @@ async function syncGallerySubset(
   let unmatched = 0;
 
   for (const dbCard of dbCards) {
-    const num = stripPrefix(dbCard.localId);
-    const candidates = pwByNum.get(num) ?? [];
+    const candidates = candidatesFor(dbCard);
     if (candidates.length === 0) { unmatched++; continue; }
     let pw = candidates.find((c) => c.card_info.name === dbCard.name && hasCmValue(c));
     if (!pw) pw = candidates.find((c) => hasCmValue(c));

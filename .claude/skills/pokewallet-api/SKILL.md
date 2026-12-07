@@ -315,6 +315,12 @@ set-remappings toe, conflict-safe), `pw-sync-gaps.ts` (synct alle sets met gaten
 `pw-celebrations-cc.ts` (naam-match CC). Draai met
 `DATABASE_URL="libsql://cardscenter-cardscenter.aws-eu-west-1.turso.io"` voor prod.
 
+## Wijzigingen december 2026 (2026-12-08)
+
+- **Negatieve set-ids van SM8 t/m SM12 bestaan niet meer** (verdwenen rond 9 oktober). De positieve ids hebben nu ook CardMarket-data: sm8=2328, sm9=2377, sm10=2420, sm11=2464, sm12=2534. `set-mapping.ts` herkoppelt een set waarvan het id weg is vanzelf als de handmatige lijst een bestaand id heeft.
+- **Herdruksets (Classic Collection)**: PokeWallet gebruikt het gedrukte nummer (4/102), TCGdex telt 001 t/m 030 (`30th-c`) of `4A` (`cel25`). Nooit op nummer koppelen: 30th-c-004 (Genesect) zou Charizard 4/102 worden. Tabel + naamcontrole in `reprint-sets.ts`, sync via `syncReprints`.
+- Heet een nieuwe set bij TCGdex anders dan bij PokeWallet, dan blijft hij leeg (0 kaarten). Controle: sets met 0 kaarten en een recente datum. Oplossing: regel in `TCGDEX_SET_ALIASES`.
+
 ## Set-mapping valkuilen (LET OP!)
 
 ### Engelse vs Japanse versies

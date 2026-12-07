@@ -17,6 +17,7 @@
 import { prisma } from "@/lib/prisma";
 import { normalizeForSearch } from "@/lib/search-utils";
 import { FALLBACK_SERIES_NAME, resolveOrCreateSeriesForTcgdex } from "@/lib/pokewallet/set-mapping";
+import { REPRINT_SETS, TCGDEX_SET_ALIASES } from "@/lib/pokewallet/reprint-sets";
 import {
   fetchTcgdexCard,
   fetchTcgdexSet,
@@ -99,6 +100,7 @@ async function mapPool<T, R>(items: T[], limit: number, fn: (item: T) => Promise
 export async function resolveTcgdexSetId(cardSetName: string): Promise<string | null> {
   const target = normalizeSetName(cardSetName);
   if (!target) return null;
+  if (TCGDEX_SET_ALIASES[target]) return TCGDEX_SET_ALIASES[target];
   const sets = await listTcgdexSets();
   const exact = sets.filter((s) => normalizeSetName(s.name) === target);
   if (exact.length === 1) return exact[0].id;
@@ -222,7 +224,8 @@ export async function populateSetCards(cardSetId: string): Promise<PopulateResul
       name: b.name,
       searchName: normalizeForSearch(b.name),
       cardSetId,
-      rarity: full?.rarity ?? null,
+      // TCGdex geeft herdrukken "None"; PokeWallet en onze andere Classic Collection-kaarten zeggen dit
+      rarity: REPRINT_SETS[tcgId]?.printed[b.localId] ? "Classic Collection" : (full?.rarity ?? null),
       hp: coerceHp(full?.hp),
       types: full?.types?.length ? JSON.stringify(full.types) : null,
       illustrator: full?.illustrator ?? null,

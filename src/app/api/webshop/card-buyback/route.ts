@@ -16,6 +16,7 @@ import { BULK_NOTIFY_EMAIL, BULK_SHOP_EMAIL } from "@/lib/webshop/bulk-request";
 import { cardBuybackRateLimit, getCardCatalog } from "@/lib/webshop/card-buyback";
 import { CARD_BUYBACK_RULES, calculateCardBuyback, cardBuybackSchema } from "@/lib/webshop/card-buyback-config";
 import { renderCardBuybackCustomerEmail, renderCardBuybackShopEmail } from "@/lib/webshop/card-buyback-email";
+import { TERMS_VERSION } from "@/lib/webshop/card-buyback-terms";
 import { clientIp, webshopOrigin, webshopOriginRequired, webshopPreflight, webshopReply as reply } from "@/lib/webshop/cors";
 
 export const runtime = "nodejs";
@@ -55,7 +56,8 @@ export async function POST(req: NextRequest) {
     console.error("[card-buyback] lijst mislukt:", (err as Error).message);
     return reply(origin, 503, { ok: false, error: "catalog" });
   }
-  if (calc.refused.length || calc.totalCents !== Math.round(d.clientTotal * 100)) return reply(origin, 409, { ok: false, error: "changed" });
+  // ook nieuwe voorwaarden: de klant moet akkoord gaan met de versie die nu geldt
+  if (d.termsVersion !== TERMS_VERSION || calc.refused.length || calc.totalCents !== Math.round(d.clientTotal * 100)) return reply(origin, 409, { ok: false, error: "changed" });
   if (calc.totalCents < CARD_BUYBACK_RULES.min * 100) return reply(origin, 400, { ok: false, error: "minimum" });
   if (!cardBuybackRateLimit(clientIp(req.headers), d.email)) return reply(origin, 429, { ok: false, error: "rate" });
 

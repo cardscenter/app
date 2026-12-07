@@ -2,6 +2,7 @@ import "server-only";
 import { escapeHtml, getAppUrl } from "@/lib/email/layout";
 import { formatIbanForDisplay } from "@/lib/validations/iban";
 import type { BuybackCalc, CardBuybackInput } from "./card-buyback-config";
+import { CARD_BUYBACK_TERMS, TERMS_VERSION } from "./card-buyback-terms";
 import { ANTON, C, SANS, card, h2, head, label, p, row } from "./mail-style";
 
 /**
@@ -89,13 +90,21 @@ export function renderCardBuybackCustomerEmail(d: CardBuybackInput, calc: Buybac
       <a href="${base}/" target="_blank" style="display:inline-block;"><img src="${img}/cc-mail-logo-wit.png" width="168" alt="Cards Center" style="display:block; width:168px; height:auto; font-family:Arial, sans-serif; font-size:18px; font-weight:bold; color:#ffffff;"></a>
       <p style="margin:14px 0 0;">Je krijgt deze mail omdat je kaarten hebt aangemeld op cards-center.nl.</p>
     </td></tr></table>`;
+  // de hele tekst in de mail: zo heeft de klant de voorwaarden op papier en staat vast welke versie gold
+  const terms = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="cc-pad" style="padding:10px 28px;">
+    <p style="margin:0 0 4px; font-family:${SANS}; font-size:13px; font-weight:700; color:${C.ink2};">Verkoopvoorwaarden losse kaarten, versie ${TERMS_VERSION}</p>
+    ${p("Hiermee ging je akkoord bij je aanvraag.", C.ink2, 12, 10)}
+    ${CARD_BUYBACK_TERMS.map(([t, l], i) => `<p style="margin:12px 0 2px; font-family:${SANS}; font-size:12px; font-weight:700; color:${C.ink2};">${i + 1}. ${escapeHtml(t)}</p>${l.map((x, j) => p(`${i + 1}.${j + 1} ${escapeHtml(x)}`, C.ink2, 12, 4)).join("")}`).join("")}
+  </td></tr></table>`;
   const html = page(title, `${amount} voor ${cards(calc.count)}. Stuur ze op voor ${until}.`, `${row(kop, 0)}${row(hero)}${row(address)}${row(list)}${row(steps)}
-      <tr><td class="cc-pad" style="padding:18px 28px 6px;">${p(FINE, C.ink2, 13, 10)}${p(`Vragen? Beantwoord deze mail of mail naar ${mail}.`, C.ink, 13)}</td></tr>${row(foot, 14)}`);
+      <tr><td class="cc-pad" style="padding:18px 28px 6px;">${p(FINE, C.ink2, 13, 10)}${p(`Vragen? Beantwoord deze mail of mail naar ${mail}.`, C.ink, 13)}</td></tr>${row(foot, 14)}${row(terms, 14)}`);
   const text = [
     `Hoi ${d.firstName},`, "", title, intro, "", `Jij krijgt ${amount} voor ${cards(calc.count)}.`, "",
     "Stuur je pakket naar:", ...BUYBACK_ADDRESS, `Leg er een briefje bij met je naam en e-mailadres: ${name}, ${d.email}`, "",
     "Jouw kaarten:", ...calc.lines.map((l) => `- ${l.qty} x ${l.name}, ${l.set} ${l.label}: ${eur(l.unitCents * l.qty)}`), `Totaal: ${amount}`, "",
-    `Uitbetaling: op de rekening van ${d.holder} (${iban})`, "", ...STEPS.map(([t, s], i) => `${i + 1}. ${t}. ${s.replace("{email}", SHOP_EMAIL)}`), "", FINE, "", `Vragen? Mail naar ${SHOP_EMAIL}.`, "", "Cards Center",
+    `Uitbetaling: op de rekening van ${d.holder} (${iban})`, "", ...STEPS.map(([t, s], i) => `${i + 1}. ${t}. ${s.replace("{email}", SHOP_EMAIL)}`), "", FINE, "", `Vragen? Mail naar ${SHOP_EMAIL}.`, "", "Cards Center", "",
+    `Verkoopvoorwaarden losse kaarten, versie ${TERMS_VERSION}. Hiermee ging je akkoord bij je aanvraag.`,
+    ...CARD_BUYBACK_TERMS.flatMap(([t, l], i) => ["", `${i + 1}. ${t}`, ...l.map((x, j) => `${i + 1}.${j + 1} ${x}`)]),
   ].join("\n");
   return { subject: `Je kaarten zijn aangemeld: ${amount}`, html, text };
 }
@@ -105,9 +114,14 @@ export function renderCardBuybackShopEmail(d: CardBuybackInput, calc: BuybackCal
   const info: [string, string][] = [
     ["Naam", name], ["E-mail", d.email], ...(d.phone ? ([["Telefoon", d.phone]] as [string, string][]) : []),
     ["Rekeninghouder", d.holder], ["IBAN", formatIbanForDisplay(d.iban)], ["Markt", meta.market],
-    ["Near Mint, centering, Engels, echt", "ja, ja, ja, ja"],
+    ["Near Mint, centering, Engels, echt", "ja, ja, ja, ja"], ["Akkoord voorwaarden", `versie ${d.termsVersion}`],
   ];
-  const warn = meta.customerMailed ? "" : "De bevestiging aan de klant kon NIET verstuurd worden. Mail de klant zelf het verzendadres.";
+  const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
+  const warn = [
+    meta.customerMailed ? "" : "De bevestiging aan de klant kon NIET verstuurd worden. Mail de klant zelf het verzendadres.",
+    plain(d.holder).includes(plain(d.lastName)) ? "" : "De naam op de bankrekening is anders dan de naam van de klant. Vraag dit na voordat je uitbetaalt.",
+    calc.totalCents >= 50000 ? "€500 of meer: vraag het adres en een ondertekende inkoopverklaring." : "",
+  ].filter(Boolean).join(" ");
   // duurste eerst: daar zit het risico op een foute prijs
   const lines = [...calc.lines].sort((a, b) => b.unitCents - a.unitCents);
   const cell = (s: string, align = "left", strong = false) => `<td align="${align}" style="padding:7px 8px 7px 0; border-bottom:1px solid ${C.line}; font-family:${SANS}; font-size:14px; color:${strong ? C.ink : C.ink2};${strong ? " font-weight:700;" : ""}">${s}</td>`;

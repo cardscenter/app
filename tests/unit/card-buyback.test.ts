@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { getPriceDoubt } from "@/lib/buyback-price-check";
 import { getAvailableVariants, getBuybackPrice } from "@/lib/buyback-pricing";
+import { CARD_BUYBACK_TERMS } from "@/lib/webshop/card-buyback-terms";
+import { REPRINT_SETS, printedKey, printedNumber, sameCardName } from "@/lib/pokewallet/reprint-sets";
 import { calculateCardBuyback, cardBuybackSchema, cardImage, cardLabel, type CardCatalog } from "@/lib/webshop/card-buyback-config";
 
 const NOW = Date.parse("2026-12-08T06:00:00Z");
@@ -43,13 +45,13 @@ describe("inkoopprijs", () => {
 });
 
 const catalog: CardCatalog = {
-  v: "x", rules: { rate: 0.8, min: 30, maxQty: 4 }, cdn: "https://cdn/", app: "https://app",
+  v: "x", rules: { rate: 0.8, min: 30, maxQty: 4 }, terms: { version: "1", text: [] }, cdn: "https://cdn/", app: "https://app",
   sets: [["sv09", "Journey Together", "2025-03-28", "159"]],
-  cards: [["a", "Blaziken ex", "024", 0, "Double Rare", 1010, 0, "sx.webp?v=1"], ["b", "Caterpie", "001", 0, "Common", 0, 1, "acard-b-low.jpg"], ["c", "Umbreon", "161", 0, "SIR", 0, 2, ""]],
+  cards: [["a", "Blaziken ex", "024", 0, 1010, 0, "sx.webp?v=1"], ["b", "Caterpie", "001", 0, 0, 1, "acard-b-low.jpg"], ["c", "Umbreon", "161", 0, 0, 2, ""]],
 };
 const valid = {
   v: 1, firstName: "Test", lastName: "Persoon", email: "Test@Example.com", iban: "NL91 ABNA 0417 1643 00", holder: "T Persoon",
-  nearMint: true, centering: true, english: true, genuine: true, terms: true, items: [["a", 3]], clientTotal: 30.3,
+  nearMint: true, centering: true, english: true, genuine: true, terms: true, termsVersion: "1", items: [["a", 3]], clientTotal: 30.3,
 };
 
 describe("aanvraag losse kaarten", () => {
@@ -68,5 +70,30 @@ describe("aanvraag losse kaarten", () => {
     expect(ok.success && ok.data.email).toBe("test@example.com");
     for (const bad of [{ items: [["a", 5]] }, { items: [["a", 1], ["a", 1]] }, { centering: false }, { iban: "NL91ABNA0417164301" }, { root: "//evil.com" }, { items: [] }])
       expect(cardBuybackSchema.safeParse({ ...valid, ...bad }).success, JSON.stringify(bad)).toBe(false);
+  });
+});
+
+describe("herdrukken (Classic Collection)", () => {
+  it("gebruikt het gedrukte nummer, ook als drie kaarten nummer 106 hebben", () => {
+    expect(printedNumber("30th-c", "001")).toBe("004/102");
+    expect(printedNumber("30th", "001")).toBeNull();
+    for (const s of Object.values(REPRINT_SETS)) {
+      const l = Object.values(s.printed).map(printedKey);
+      expect(new Set(l).size).toBe(l.length);
+    }
+    expect(cardLabel("106/160", "")).toBe("106/160");
+  });
+  it("naam moet kloppen", () => {
+    expect(sameCardName("Gengar (Prime)", "Gengar")).toBe(true);
+    expect(sameCardName("Charizard", "Genesect EX")).toBe(false);
+  });
+});
+
+describe("verkoopvoorwaarden", () => {
+  it("noemen dezelfde regels als de berekening en hebben geen gedachtestreepjes", () => {
+    const t = JSON.stringify(CARD_BUYBACK_TERMS);
+    expect(t).toContain("80% van onze dagprijs");
+    expect(t).toContain("maximaal 4 exemplaren");
+    expect(t).not.toMatch(/[–—]/);
   });
 });
