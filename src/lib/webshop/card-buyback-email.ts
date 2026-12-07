@@ -31,7 +31,7 @@ const page = (title: string, preview: string, rows: string) => `${head("nl", tit
 
 const SORT = "Sorteer je kaarten als het kan op de volgorde hieronder. Dan zijn we het snelst klaar met controleren.";
 const STEPS: [string, string][] = [
-  ["Pak je kaarten veilig in", "Doe elke kaart in een sleeve en leg ze tussen stevig karton of in een doosje. Leg ze in de volgorde van de lijst hierboven, dan zijn we sneller klaar."],
+  ["Pak je kaarten veilig in", "Doe elke kaart in een sleeve en indien mogelijk in een toploader. Leg ze tussen stevig karton of in een doosje, in de volgorde van de lijst hierboven. Dan zijn we sneller klaar."],
   ["Verstuur met track en trace", `Verzekerd versturen is het veiligst. Vul bij het verzendlabel {email} in, dan krijgen wij de code ook.`],
   ["Wij controleren en betalen uit", "Binnen 24 uur nadat je pakket binnen is, controleren we je kaarten en maken we het geld over."],
 ];
