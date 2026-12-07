@@ -105,7 +105,7 @@ describe("herdrukken (Classic Collection)", () => {
 describe("verkoopvoorwaarden", () => {
   it("noemen dezelfde regels als de berekening en hebben geen gedachtestreepjes", () => {
     const t = JSON.stringify(CARD_BUYBACK_TERMS);
-    expect(t).toContain("80% van onze dagprijs");
+    expect(t).toContain("80% van de marktwaarde");
     expect(t).toContain("maximaal 4 exemplaren");
     expect(t).not.toMatch(/[–—]/);
   });

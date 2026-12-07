@@ -9,7 +9,7 @@
  *
  * Tekst gewijzigd = TERMS_VERSION ophogen. De aanvraag stuurt de versie mee die de klant zag en beide mails noemen hem.
  */
-export const TERMS_VERSION = "8 december 2026";
+export const TERMS_VERSION = "8 december 2026 (2)";
 export const RETURN_FEE = "€10,95";
 
 /** [kop, bepalingen] */
@@ -25,8 +25,8 @@ export const CARD_BUYBACK_TERMS: [string, string[]][] = [
     "Tot dat moment mag jij je bedenken en mogen wij een aanvraag, een pakket of een kaart weigeren.",
   ]],
   ["De prijs", [
-    "Je krijgt 80% van onze dagprijs op de dag van je aanvraag. Die dagprijs stellen we zelf vast aan de hand van marktprijzen.",
-    "De prijs geldt als je het pakket binnen 5 dagen na je aanvraag verstuurt en het binnen 14 dagen na je aanvraag bij ons is. Komt het later, dan mogen we rekenen met de dagprijs van de dag waarop we het ontvangen.",
+    "Je krijgt 80% van de marktwaarde op de dag van je aanvraag. De marktwaarde stellen wij vast aan de hand van marktprijzen.",
+    "De prijs geldt als je het pakket binnen 5 dagen na je aanvraag verstuurt en het binnen 14 dagen na je aanvraag bij ons is. Komt het later, dan mogen we rekenen met de marktwaarde op de dag waarop we het ontvangen.",
     "Prijzen komen uit een automatisch systeem en daar kan een fout in zitten. We zijn niet gebonden aan een prijs die door een fout van het systeem, een verkeerde kaart of een tikfout duidelijk afwijkt van de echte waarde, ook niet als die prijs in je bevestigingsmail staat. Je krijgt dan een nieuw voorstel.",
     "We kopen maximaal 4 exemplaren van dezelfde kaart per persoon per 30 dagen. Aanvragen vanaf hetzelfde adres, met dezelfde bankrekening of onder verschillende namen tellen we bij elkaar op.",
   ]],
@@ -65,7 +65,7 @@ export const CARD_BUYBACK_TERMS: [string, string[]][] = [
     "Blijkt na de uitbetaling dat een kaart vals, bewerkt of gestolen was, of dat je hem niet mocht verkopen, dan betaal je het bedrag van die kaart binnen 14 dagen na ons verzoek terug. Is de kaart echt en mogen we hem teruggeven, dan krijg je hem terug.",
   ]],
   ["Uitbetaling", [
-    "We betalen alleen uit op een bankrekening die op jouw naam staat, na goedkeuring van de kaarten. We betalen niet contant en niet aan iemand anders.",
+    "We betalen alleen uit op een bankrekening die op jouw naam staat, na goedkeuring van de kaarten. Het geld maken we binnen 24 uur na die goedkeuring over, tenzij we volgens deze voorwaarden mogen wachten. Je bank bepaalt wanneer het op je rekening staat. We betalen niet contant en niet aan iemand anders.",
     "We mogen je vragen te laten zien wie je bent, dat de bankrekening van jou is of hoe je aan de kaarten komt. Tot we dat hebben, mogen we wachten met uitbetalen. Laat je het niet zien, dan gaat de koop niet door en krijg je de kaarten op jouw kosten terug.",
     "Je zorgt dat je IBAN klopt. Hebben we betaald op het IBAN dat jij opgaf, dan hebben we aan onze verplichting voldaan. Was het nummer fout, dan helpen we je om het geld terug te vragen.",
     "Wat je ons nog moet betalen, mogen we aftrekken van je uitbetaling.",

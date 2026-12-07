@@ -30,9 +30,9 @@ const page = (title: string, preview: string, rows: string) => `${head("nl", tit
 const STEPS: [string, string][] = [
   ["Pak je kaarten veilig in", "Doe elke kaart in een sleeve en leg ze tussen stevig karton of in een doosje. Leg ze in de volgorde van de lijst hierboven, dan zijn we sneller klaar."],
   ["Verstuur met track en trace", `Verzekerd versturen is het veiligst. Vul bij het verzendlabel {email} in, dan krijgen wij de code ook.`],
-  ["Wij controleren en betalen uit", "Binnen 48 uur na ontvangst controleren we je kaarten en maken we het geld over."],
+  ["Wij controleren en betalen uit", "Zijn je kaarten goedgekeurd, dan maken we het geld binnen 24 uur over."],
 ];
-const FINE = "De bedragen zijn berekend met onze dagprijs van vandaag. We controleren elke kaart als je pakket binnen is. Klopt een kaart of een prijs niet, dan mailen we je het nieuwe bedrag en kies jij: akkoord of de kaart terug. Het pakket is jouw verantwoordelijkheid tot het bij ons is bezorgd.";
+const FINE = "De bedragen zijn berekend met de marktwaarde van vandaag. We controleren elke kaart als je pakket binnen is. Klopt een kaart of een prijs niet, dan mailen we je het nieuwe bedrag en kies jij: akkoord of de kaart terug. Het pakket is jouw verantwoordelijkheid tot het bij ons is bezorgd.";
 
 export function renderCardBuybackCustomerEmail(d: CardBuybackInput, calc: BuybackCalc, base: string, now = new Date()) {
   const amount = eur(calc.totalCents), img = `${getAppUrl()}/images/mail`, iban = formatIbanForDisplay(d.iban), name = `${d.firstName} ${d.lastName}`;
