@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { isValidIbanFormat } from "@/lib/validations/iban";
+import { MAX_COPIES_PER_CARD } from "@/lib/buyback-pricing";
 
 const collectionItemSchema = z.object({
   cardId: z.string().min(1),
-  quantity: z.number().int().min(1).max(100),
+  quantity: z.number().int().min(1).max(MAX_COPIES_PER_CARD),
 });
 
 const bulkItemSchema = z.object({

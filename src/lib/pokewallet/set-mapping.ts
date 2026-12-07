@@ -66,18 +66,17 @@ const MANUAL_SET_MAPPING: Record<string, string> = {
   // TCGPlayer-only) en een NEGATIEVE CardMarket-only set. We zijn een EU-markt,
   // dus kiezen we per set de id met de beste CardMarket-EUR-dekking:
   //   • sm6/sm7/xy9: de positieve set heeft volledige CM+RH → gebruik die.
-  //   • sm8/sm9/sm10/sm11/sm12: de positieve set is TCGPlayer-only, de
-  //     negatieve set heeft volledige CM-EUR + native reverse-holo → gebruik
-  //     die. De negatieve-id /search is vervuild, maar sync.ts haalt negatieve
-  //     sets nu schoon op via /sets/{id} + /cards/{id} (CardMarket-data).
+  //   • sm8/sm9/sm10/sm11/sm12: waren negatief (CM-only). PokeWallet heeft die
+  //     ids rond 2026-10-09 verwijderd (404) en de CM-prijzen bij de positieve
+  //     set gevoegd; geverifieerd 2026-12-07 (100% CM én TP op pagina 1).
   "sm7": "2278",   // SM - Celestial Storm (was 23686 = JAP) — positief heeft CM
   "sm6": "2209",   // SM - Forbidden Light (was 23685 = JAP) — positief heeft CM
   "xy9": "1701",   // XY - BREAKpoint (was 2175 stub) — positief heeft CM
-  "sm8": "-113",   // Lost Thunder — CardMarket-only set (positief 2328 is TP-only)
-  "sm9": "-173",   // Team Up — CardMarket-only set
-  "sm10": "-185",  // Unbroken Bonds — CardMarket-only set
-  "sm11": "-186",  // Unified Minds — CardMarket-only set
-  "sm12": "-16",   // Cosmic Eclipse — CardMarket-only set
+  "sm8": "2328",   // Lost Thunder (was -113)
+  "sm9": "2377",   // Team Up (was -173)
+  "sm10": "2420",  // Unbroken Bonds (was -185)
+  "sm11": "2464",  // Unified Minds (was -186)
+  "sm12": "2534",  // Cosmic Eclipse (was -16)
 
   // Oude/promo sets die verkeerd of niet gemapt waren
   "bw1": "1400",     // Black and White (was 23893 = JAP, dekte alleen helft)
@@ -226,6 +225,7 @@ export async function refreshSetMapping(
   const unmatched: MappingResult["unmatched"] = [];
   const duplicates: MappingResult["duplicates"] = [];
   const usedPwIds = new Set<string>();
+  const livePwIds = new Set(pwSets.map((s) => String(s.set_id)));
   let matched = 0;
 
   // Pre-fill with already-mapped sets so we don't re-claim a pokewalletSetId
@@ -235,7 +235,12 @@ export async function refreshSetMapping(
 
   for (const db of dbSets) {
     // Sla over: deze DB-set heeft al een mapping. Non-destructief.
-    if (db.pokewalletSetId) {
+    // Uitzondering: het gekoppelde id bestaat bij PokeWallet niet meer en de
+    // handmatige lijst heeft een vervanger die wél bestaat. Zonder dit bleven
+    // vijf SM-sets twee maanden op oude prijzen staan zonder foutmelding.
+    const manual = db.tcgdexSetId ? MANUAL_SET_MAPPING[db.tcgdexSetId] : undefined;
+    const replaced = !!db.pokewalletSetId && !livePwIds.has(db.pokewalletSetId) && !!manual && livePwIds.has(manual);
+    if (db.pokewalletSetId && !replaced) {
       matched++;
       continue;
     }

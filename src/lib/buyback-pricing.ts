@@ -1,15 +1,20 @@
 // ── Constants ────────────────────────────────────────────────────────────────
 
 import { getMarktprijs, getMarktprijsReverseHolo } from "@/lib/display-price";
+import { getPriceDoubt } from "@/lib/buyback-price-check";
 
-export const BUYBACK_RATE = 0.85;             // 85% van Marktprijs
+// Besluit Youri 2026-12-08: 80% van onze dagprijs, dagprijs = Marktprijs × 0,97. De factor zit alleen in de
+// inkoop, de Marktprijs zelf blijft overal gelijk.
+export const DAGPRIJS_FACTOR = 0.97;
+export const BUYBACK_RATE = 0.8;              // 80% van de dagprijs
 export const STORE_CREDIT_BONUS = 0.05;       // 5% extra bij tegoed-uitbetaling
-export const MINIMUM_COLLECTION_VALUE = 5.0;  // EUR
+export const MINIMUM_COLLECTION_VALUE = 30.0; // EUR
+export const MAX_COPIES_PER_CARD = 4;         // per aanvraag, rem op een foute prijs
 export const MINIMUM_BULK_VALUE = 30.0;       // EUR
 
 // Cap per kaart: dure kaarten hebben minder marge én binden te veel kapitaal
 // in voorraad. Cards met Marktprijs boven deze drempel worden niet ingekocht.
-export const MAX_BUYBACK_MARKTPRIJS = 75.0;
+export const MAX_BUYBACK_MARKTPRIJS = 50.0;
 
 // Oude sets hebben onbetrouwbare pricing (pokewallet product-mapping faalt
 // vaker, lage sales-volume, vaak PSA-vervuiling). We kopen alleen in vanaf
@@ -145,6 +150,8 @@ export interface BuybackPriceFields {
   // Manual overrides — always win in getMarktprijs / getMarktprijsReverseHolo
   priceOverrideAvg?: number | null;
   priceOverrideReverseAvg?: number | null;
+  // Laatste prijsupdate, voor de controle op verouderde prijzen
+  priceUpdatedAt?: Date | string | null;
   // TCGdex variants-JSON (e.g. {"normal":true,"reverse":false,"holo":false})
   variants?: string | null;
   // Set release date — needed to decide whether to trust TCGdex variants
@@ -228,6 +235,7 @@ export interface VariantPrice {
  * TP-fallback als CardMarket RH-data ontbreekt.
  *
  * Inherently-foil rarities (IR/SIR/UR/etc) tonen alleen hun foil-variant.
+ * Een variant met een twijfelachtige prijs (zie buyback-price-check.ts) valt weg.
  */
 export function getAvailableVariants(card: BuybackPriceFields): VariantPrice[] {
   const variants: VariantPrice[] = [];
@@ -237,7 +245,7 @@ export function getAvailableVariants(card: BuybackPriceFields): VariantPrice[] {
   // data ontbreekt — nodig voor oude Holo Rares zoals Call of Legends Clefable
   // of Battle Styles Octillery die alleen TP-data hebben.
   const primary = getMarktprijs(card);
-  if (primary != null && primary > 0) {
+  if (primary != null && primary > 0 && !getPriceDoubt(card, primary, false)) {
     variants.push({
       price: primary,
       isReverse: false,
@@ -251,7 +259,7 @@ export function getAvailableVariants(card: BuybackPriceFields): VariantPrice[] {
   // variants.reverse=true én TP-Reverse pricing).
   if (hasReverseHoloSignal(card)) {
     const rhMarktprijs = getMarktprijsReverseHolo(card);
-    if (rhMarktprijs != null && rhMarktprijs > 0) {
+    if (rhMarktprijs != null && rhMarktprijs > 0 && !getPriceDoubt(card, rhMarktprijs, true)) {
       variants.push({ price: rhMarktprijs, isReverse: true, label: variantLabel(card.rarity, true) });
     }
   }
@@ -275,10 +283,11 @@ export function getEffectiveMarketPrice(card: BuybackPriceFields): {
 }
 
 /**
- * Calculate buyback price from a market price (BUYBACK_RATE × Marktprijs).
+ * Inkoopprijs uit een Marktprijs: BUYBACK_RATE × dagprijs (Marktprijs × DAGPRIJS_FACTOR, op de cent).
  */
 export function getBuybackPrice(marketPrice: number): number {
-  return Math.round(marketPrice * BUYBACK_RATE * 100) / 100;
+  const dagprijsCents = Math.round(marketPrice * DAGPRIJS_FACTOR * 100);
+  return Math.round(dagprijsCents * BUYBACK_RATE) / 100;
 }
 
 /**

@@ -18,7 +18,7 @@ const LINK_CLASS = "font-medium text-primary underline underline-offset-2 hover:
 export const COLLECTION_FAQ_ITEMS: BuybackFaqItem[] = [
   {
     q: "Hoe wordt de inkoopprijs van een losse kaart bepaald?",
-    a: `We betalen ${RATE} van de actuele Marktprijs — dezelfde prijs die je op elke kaartpagina in onze database ziet. De calculator toont direct per kaart wat je ontvangt. De prijs is een schatting: na ontvangst controleren we de kaart en de actuele marktdata en bevestigen we het definitieve bedrag.`,
+    a: `We betalen ${RATE} van onze dagprijs. Die stellen we elke nacht vast op basis van marktprijzen. De calculator toont direct per kaart wat je ontvangt. De prijs is een schatting: na ontvangst controleren we de kaart en de actuele marktdata en bevestigen we het definitieve bedrag.`,
   },
   {
     q: "Waarom kan ik commons, uncommons en rares niet als losse kaart verkopen?",

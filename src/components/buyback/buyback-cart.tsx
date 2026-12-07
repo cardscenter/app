@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Trash2, Plus, Minus, ShoppingBag, AlertTriangle } from "lucide-react";
 import Image from "next/image";
 import { upscaleCardImageUrl } from "@/lib/card-image";
+import { MAX_COPIES_PER_CARD } from "@/lib/buyback-pricing";
 import {
   cardVariantKey,
   CARD_CONDITIONS,
@@ -101,7 +102,8 @@ export function BuybackCart({ items, onUpdateQuantity, onUpdateCondition, onRemo
                     <button
                       type="button"
                       onClick={() => onUpdateQuantity(key, item.quantity + 1)}
-                      className="rounded p-1 hover:bg-muted"
+                      disabled={item.quantity >= MAX_COPIES_PER_CARD}
+                      className="rounded p-1 hover:bg-muted disabled:opacity-30"
                     >
                       <Plus className="h-3 w-3" />
                     </button>

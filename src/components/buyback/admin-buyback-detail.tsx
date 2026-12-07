@@ -526,7 +526,7 @@ function AdminCollectionItemRow({ item, requestStatus, isPending, onInspect }: A
       {showCorrectionForm && canTakeAction && (
         <div className="mt-2 rounded-[14px] bg-[var(--pastel-yellow)] p-3 text-[var(--pastel-yellow-ink)]">
           <p className="mb-2 text-xs font-semibold">
-            Prijsfout corrigeren: vul de juiste Marktprijs in. De inkoopprijs wordt automatisch berekend (85%).
+            Prijsfout corrigeren: vul de juiste Marktprijs in. De inkoopprijs wordt automatisch berekend (80% van de dagprijs).
           </p>
           <div className="grid gap-2 sm:grid-cols-[140px_1fr_auto]">
             <input

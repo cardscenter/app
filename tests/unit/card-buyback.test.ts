@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { getPriceDoubt } from "@/lib/buyback-price-check";
+import { getAvailableVariants, getBuybackPrice } from "@/lib/buyback-pricing";
+import { calculateCardBuyback, cardBuybackSchema, cardImage, cardLabel, type CardCatalog } from "@/lib/webshop/card-buyback-config";
+
+const NOW = Date.parse("2026-12-08T06:00:00Z");
+const fresh = { priceUpdatedAt: "2026-12-07T03:21:12Z" };
+
+describe("controle op foute marktprijzen", () => {
+  it("Golisopod GX: marktprijs ver boven TCGplayer", () => {
+    expect(getPriceDoubt({ ...fresh, priceAvg30: 18.57, priceTcgplayerHolofoilMarket: 5.09 }, 11.03, false, NOW)).toBe("deviates");
+  });
+  it("ver boven het 30-daags gemiddelde", () => {
+    expect(getPriceDoubt({ ...fresh, priceAvg30: 3, priceTcgplayerHolofoilMarket: 16 }, 15, false, NOW)).toBe("deviates");
+  });
+  it("normale schommeling en centenwerk mogen", () => {
+    expect(getPriceDoubt({ ...fresh, priceAvg30: 10, priceTcgplayerHolofoilMarket: 10 }, 12, false, NOW)).toBeNull();
+    expect(getPriceDoubt({ ...fresh, priceAvg30: 0.4, priceTcgplayerHolofoilMarket: 0.5 }, 1.2, false, NOW)).toBeNull();
+  });
+  it("verouderd of nooit bijgewerkt", () => {
+    expect(getPriceDoubt({ priceUpdatedAt: "2026-10-09T11:15:03Z", priceAvg30: 10, priceTcgplayerHolofoilMarket: 11 }, 10, false, NOW)).toBe("stale");
+    expect(getPriceDoubt({ priceUpdatedAt: null, priceAvg30: 10, priceTcgplayerHolofoilMarket: 11 }, 10, false, NOW)).toBe("stale");
+  });
+  it("vanaf 5 euro is een tweede bron nodig", () => {
+    expect(getPriceDoubt({ ...fresh, priceAvg30: 8 }, 8, false, NOW)).toBe("single_source");
+    expect(getPriceDoubt({ ...fresh, priceAvg30: 3 }, 3, false, NOW)).toBeNull();
+  });
+  it("een met de hand gezette prijs vertrouwen we", () => {
+    expect(getPriceDoubt({ priceUpdatedAt: null, priceOverrideAvg: 20, priceAvg30: 2 }, 20, false, NOW)).toBeNull();
+  });
+  it("een twijfelachtige uitvoering valt weg uit de calculator", () => {
+    const card = { rarity: "Ultra Rare", priceAvg: 15, priceAvg7: 15, priceTrend: 15, priceAvg30: 3, priceReverseAvg: null, priceTcgplayerHolofoilMarket: 15 };
+    expect(getAvailableVariants(card)).toEqual([]);
+    expect(getAvailableVariants({ ...card, priceAvg30: 14 })).toHaveLength(1);
+  });
+});
+
+describe("inkoopprijs", () => {
+  it("80% van de dagprijs, dagprijs = marktprijs x 0,97", () => {
+    expect(getBuybackPrice(10)).toBe(7.76);
+    expect(getBuybackPrice(6.65)).toBe(5.16);
+  });
+});
+
+const catalog: CardCatalog = {
+  v: "x", rules: { rate: 0.8, min: 30, maxQty: 4 }, cdn: "https://cdn/", app: "https://app",
+  sets: [["sv09", "Journey Together", "2025-03-28", "159"]],
+  cards: [["a", "Blaziken ex", "024", 0, "Double Rare", 1010, 0, "sx.webp?v=1"], ["b", "Caterpie", "001", 0, "Common", 0, 1, "acard-b-low.jpg"], ["c", "Umbreon", "161", 0, "SIR", 0, 2, ""]],
+};
+const valid = {
+  v: 1, firstName: "Test", lastName: "Persoon", email: "Test@Example.com", iban: "NL91 ABNA 0417 1643 00", holder: "T Persoon",
+  nearMint: true, centering: true, english: true, genuine: true, terms: true, items: [["a", 3]], clientTotal: 30.3,
+};
+
+describe("aanvraag losse kaarten", () => {
+  it("rekent in centen en weigert wat we niet inkopen", () => {
+    expect(calculateCardBuyback(catalog, [["a", 3]])).toMatchObject({ totalCents: 3030, count: 3, refused: [] });
+    expect(calculateCardBuyback(catalog, [["a", 1], ["b", 1], ["c", 1], ["z", 1]]).refused).toEqual(["b", "c", "z"]);
+  });
+  it("label en beeld", () => {
+    expect(cardLabel("24", "159")).toBe("024/159");
+    expect(cardLabel("SWSH129", "")).toBe("SWSH129");
+    expect(cardImage(catalog, "sx.webp?v=1")).toBe("https://cdn/x.webp?v=1&width=160");
+    expect(cardImage(catalog, "acard-b-low.jpg")).toBe("https://app/api/uploads/card-b-low.jpg");
+  });
+  it("schema: maximaal 4 stuks, geen dubbele kaart, alle vragen ja, geldig IBAN", () => {
+    const ok = cardBuybackSchema.safeParse(valid);
+    expect(ok.success && ok.data.email).toBe("test@example.com");
+    for (const bad of [{ items: [["a", 5]] }, { items: [["a", 1], ["a", 1]] }, { centering: false }, { iban: "NL91ABNA0417164301" }, { root: "//evil.com" }, { items: [] }])
+      expect(cardBuybackSchema.safeParse({ ...valid, ...bad }).success, JSON.stringify(bad)).toBe(false);
+  });
+});

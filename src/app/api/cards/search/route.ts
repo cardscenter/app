@@ -221,6 +221,8 @@ export async function GET(request: Request) {
       // Manual overrides — always win in getMarktprijs
       priceOverrideAvg: card.priceOverrideAvg,
       priceOverrideReverseAvg: card.priceOverrideReverseAvg,
+      // Verouderde prijs = niet inkopen
+      priceUpdatedAt: card.priceUpdatedAt,
       // TCGdex variants-JSON — used to gate reverse-holo eligibility
       variants: card.variants,
     })),

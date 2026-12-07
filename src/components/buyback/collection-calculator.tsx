@@ -10,7 +10,7 @@ import { BuybackCart } from "./buyback-cart";
 import { PayoutMethodSelect } from "./payout-method-select";
 import { BuybackSuccess } from "./buyback-success";
 import { submitCollectionBuyback } from "@/actions/buyback";
-import { MINIMUM_COLLECTION_VALUE } from "@/lib/buyback-pricing";
+import { MAX_COPIES_PER_CARD, MINIMUM_COLLECTION_VALUE } from "@/lib/buyback-pricing";
 
 export function CollectionCalculator({ defaultIban = "", defaultAccountHolder = "" }: { defaultIban?: string; defaultAccountHolder?: string }) {
   const t = useTranslations("buyback");
@@ -76,7 +76,7 @@ export function CollectionCalculator({ defaultIban = "", defaultAccountHolder = 
       if (existing) {
         // Bestaand item bovenaan plaatsen + aantal verhogen, zodat de
         // verkoper meteen ziet dat het toegevoegd is.
-        const updated = { ...existing, quantity: existing.quantity + card.quantity };
+        const updated = { ...existing, quantity: Math.min(MAX_COPIES_PER_CARD, existing.quantity + card.quantity) };
         const rest = prev.filter((i) => cardVariantKey(i.cardId, i.isReverse) !== key);
         return [updated, ...rest];
       }
@@ -92,7 +92,7 @@ export function CollectionCalculator({ defaultIban = "", defaultAccountHolder = 
       setItems((prev) =>
         prev.map((i) =>
           cardVariantKey(i.cardId, i.isReverse) === key
-            ? { ...i, quantity: Math.min(100, quantity) }
+            ? { ...i, quantity: Math.min(MAX_COPIES_PER_CARD, quantity) }
             : i
         )
       );

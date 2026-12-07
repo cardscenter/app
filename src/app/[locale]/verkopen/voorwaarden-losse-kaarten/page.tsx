@@ -40,7 +40,7 @@ export default function VoorwaardenCollectiePage() {
         <section>
           <h2 className="mb-3 text-2xl font-semibold tracking-[-0.03em] text-[var(--foreground)]">Artikel 2 — Calculatie en prijscorrecties</h2>
           <p className="mb-2">
-            <strong className="font-semibold text-[var(--foreground)]">2.1. Prijzen zijn indicatief.</strong> De getoonde inkoopprijs (85% van de Marktprijs) is een
+            <strong className="font-semibold text-[var(--foreground)]">2.1. Prijzen zijn indicatief.</strong> De getoonde inkoopprijs (80% van onze dagprijs, die Cards Center zelf vaststelt aan de hand van marktprijzen) is een
             schatting op basis van actuele marktdata. Prijsfouten kunnen voorkomen. Cards Center controleert elke kaart
             bij ontvangst.
           </p>
