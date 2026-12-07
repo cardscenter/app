@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
   try {
     const data = await getCardCatalog();
     const headers = { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=600", Vary: "Accept-Encoding" };
-    if (!/gzip/.test(req.headers.get("accept-encoding") ?? "")) return NextResponse.json(data, { headers });
+    if (!req.headers.get("accept-encoding")?.includes("gzip")) return NextResponse.json(data, { headers });
     if (packed?.data !== data) packed = { data, body: new Uint8Array(gzipSync(JSON.stringify(data))) };
     return new NextResponse(packed.body, { headers: { ...headers, "Content-Type": "application/json", "Content-Encoding": "gzip" } });
   } catch (err) {
