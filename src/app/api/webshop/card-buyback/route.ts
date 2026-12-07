@@ -9,12 +9,13 @@
  * Tegen misbruik: zelfde aanpak als bulk-request (Origin, honeypot, invultijd, limieten).
  */
 
+import { gzipSync } from "node:zlib";
 import { NextRequest, NextResponse } from "next/server";
 import { sendEmail } from "@/lib/email/send-email";
 import { normalizeIban } from "@/lib/validations/iban";
 import { BULK_NOTIFY_EMAIL, BULK_SHOP_EMAIL } from "@/lib/webshop/bulk-request";
 import { cardBuybackRateLimit, getCardCatalog } from "@/lib/webshop/card-buyback";
-import { CARD_BUYBACK_RULES, calculateCardBuyback, cardBuybackSchema } from "@/lib/webshop/card-buyback-config";
+import { CARD_BUYBACK_RULES, calculateCardBuyback, cardBuybackSchema, type CardCatalog } from "@/lib/webshop/card-buyback-config";
 import { renderCardBuybackCustomerEmail, renderCardBuybackShopEmail } from "@/lib/webshop/card-buyback-email";
 import { TERMS_VERSION } from "@/lib/webshop/card-buyback-terms";
 import { clientIp, webshopOrigin, webshopOriginRequired, webshopPreflight, webshopReply as reply } from "@/lib/webshop/cors";
@@ -26,10 +27,16 @@ export function OPTIONS(req: NextRequest) {
   return webshopPreflight(webshopOrigin(req.headers.get("origin")));
 }
 
-export async function GET() {
+// Railway comprimeert niet zelf: 950 kB zonder, 210 kB met gzip. Eén keer inpakken per versie van de lijst.
+let packed: { data: CardCatalog; body: Uint8Array<ArrayBuffer> } | null = null;
+
+export async function GET(req: NextRequest) {
   try {
     const data = await getCardCatalog();
-    return NextResponse.json(data, { headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=600" } });
+    const headers = { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=600", Vary: "Accept-Encoding" };
+    if (!/gzip/.test(req.headers.get("accept-encoding") ?? "")) return NextResponse.json(data, { headers });
+    if (packed?.data !== data) packed = { data, body: new Uint8Array(gzipSync(JSON.stringify(data))) };
+    return new NextResponse(packed.body, { headers: { ...headers, "Content-Type": "application/json", "Content-Encoding": "gzip" } });
   } catch (err) {
     console.error("[card-buyback] lijst mislukt:", (err as Error).message);
     return NextResponse.json({ error: "catalog" }, { status: 503, headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" } });
