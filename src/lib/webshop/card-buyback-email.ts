@@ -29,6 +29,7 @@ const page = (title: string, preview: string, rows: string) => `${head("nl", tit
 </body>
 </html>`;
 
+const SORT = "Sorteer je kaarten als het kan op de volgorde hieronder. Dan zijn we het snelst klaar met controleren.";
 const STEPS: [string, string][] = [
   ["Pak je kaarten veilig in", "Doe elke kaart in een sleeve en leg ze tussen stevig karton of in een doosje. Leg ze in de volgorde van de lijst hierboven, dan zijn we sneller klaar."],
   ["Verstuur met track en trace", `Verzekerd versturen is het veiligst. Vul bij het verzendlabel {email} in, dan krijgen wij de code ook.`],
@@ -75,7 +76,7 @@ export function renderCardBuybackCustomerEmail(d: CardBuybackInput, calc: Buybac
       <td style="padding:10px 0; border-bottom:1px solid ${C.line}; font-family:${SANS}; font-size:15px; line-height:1.35; color:${C.ink2};"><strong style="color:${C.ink};">${l.qty > 1 ? `${l.qty} x ` : ""}${escapeHtml(l.name)}</strong><br><span style="font-size:13px;">${escapeHtml(l.set)} ${escapeHtml(l.label)}</span></td>
       <td align="right" style="padding:10px 0; border-bottom:1px solid ${C.line}; font-family:${SANS}; font-size:15px; font-weight:700; white-space:nowrap; color:${C.ink};">${eur(l.unitCents * l.qty)}</td>
     </tr>`).join("");
-  const list = card(`${h2("Jouw kaarten")}
+  const list = card(`${h2("Jouw kaarten")}${p(SORT, C.ink2, 13, 8)}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">${line}
       <tr><td colspan="2" style="padding:14px 0 0; font-family:${ANTON}; font-size:22px; font-weight:700; text-transform:uppercase; color:${C.ink};">Totaal</td><td align="right" style="padding:14px 0 0; font-family:${ANTON}; font-size:22px; font-weight:700; color:${C.ink};">${amount}</td></tr>
     </table>
@@ -103,7 +104,7 @@ export function renderCardBuybackCustomerEmail(d: CardBuybackInput, calc: Buybac
   const text = [
     `Hoi ${d.firstName},`, "", title, intro, "", `Jij krijgt ${amount} voor ${cards(calc.count)}.`, "",
     "Stuur je pakket naar:", ...BUYBACK_ADDRESS, `Leg er een briefje bij met je naam en e-mailadres: ${name}, ${d.email}`, "",
-    "Jouw kaarten:", ...lines.map((l) => `- ${l.qty} x ${l.name}, ${l.set} ${l.label}: ${eur(l.unitCents * l.qty)}`), `Totaal: ${amount}`, "",
+    "Jouw kaarten:", SORT, ...lines.map((l) => `- ${l.qty} x ${l.name}, ${l.set} ${l.label}: ${eur(l.unitCents * l.qty)}`), `Totaal: ${amount}`, "",
     `Uitbetaling: op de rekening van ${d.holder} (${iban})`, "", ...STEPS.map(([t, s], i) => `${i + 1}. ${t}. ${s.replace("{email}", SHOP_EMAIL)}`), "", FINE, "", `Vragen? Mail naar ${SHOP_EMAIL}.`, "", "Cards Center", "",
     `Verkoopvoorwaarden losse kaarten, versie ${TERMS_VERSION}. Hiermee ging je akkoord bij je aanvraag.`,
     ...CARD_BUYBACK_TERMS.flatMap(([t, l], i) => ["", `${i + 1}. ${t}`, ...l.map((x, j) => `${i + 1}.${j + 1} ${x}`)]),
