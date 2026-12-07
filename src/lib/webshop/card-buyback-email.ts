@@ -16,6 +16,8 @@ export const SEND_WITHIN_DAYS = 5;
 const SHOP_EMAIL = "info@cards-center.nl";
 const eur = (cents: number) => new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" }).format(cents / 100);
 const day = (d: Date) => new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", weekday: "long", day: "numeric", month: "long" }).format(d);
+// duurste eerst, in beide mails gelijk: de klant pakt in op deze volgorde en bij de duurste zit het risico op een foute prijs
+const ordered = (calc: BuybackCalc) => [...calc.lines].sort((a, b) => b.unitCents - a.unitCents);
 const cards = (n: number) => (n === 1 ? "1 kaart" : `${n} kaarten`);
 const mail = `<a href="mailto:${SHOP_EMAIL}" style="color:${C.ink}; text-decoration:underline;">${SHOP_EMAIL}</a>`;
 const page = (title: string, preview: string, rows: string) => `${head("nl", title)}
@@ -30,7 +32,7 @@ const page = (title: string, preview: string, rows: string) => `${head("nl", tit
 const STEPS: [string, string][] = [
   ["Pak je kaarten veilig in", "Doe elke kaart in een sleeve en leg ze tussen stevig karton of in een doosje. Leg ze in de volgorde van de lijst hierboven, dan zijn we sneller klaar."],
   ["Verstuur met track en trace", `Verzekerd versturen is het veiligst. Vul bij het verzendlabel {email} in, dan krijgen wij de code ook.`],
-  ["Wij controleren en betalen uit", "Zijn je kaarten goedgekeurd, dan maken we het geld binnen 24 uur over."],
+  ["Wij controleren en betalen uit", "Binnen 24 uur nadat je pakket binnen is, controleren we je kaarten en maken we het geld over."],
 ];
 const FINE = "De bedragen zijn berekend met de marktwaarde van vandaag. We controleren elke kaart als je pakket binnen is. Klopt een kaart of een prijs niet, dan mailen we je het nieuwe bedrag en kies jij: akkoord of de kaart terug. Het pakket is jouw verantwoordelijkheid tot het bij ons is bezorgd.";
 
@@ -68,7 +70,7 @@ export function renderCardBuybackCustomerEmail(d: CardBuybackInput, calc: Buybac
       </td>
     </tr></table>
   </td></tr></table>`;
-  const line = calc.lines.map((l) => `<tr>
+  const lines = ordered(calc), line = lines.map((l) => `<tr>
       <td width="52" valign="top" style="padding:10px 12px 10px 0; border-bottom:1px solid ${C.line};">${l.img ? `<img src="${escapeHtml(l.img)}" width="44" alt="" style="display:block; width:44px; height:auto; border-radius:3px;">` : ""}</td>
       <td style="padding:10px 0; border-bottom:1px solid ${C.line}; font-family:${SANS}; font-size:15px; line-height:1.35; color:${C.ink2};"><strong style="color:${C.ink};">${l.qty > 1 ? `${l.qty} x ` : ""}${escapeHtml(l.name)}</strong><br><span style="font-size:13px;">${escapeHtml(l.set)} ${escapeHtml(l.label)}</span></td>
       <td align="right" style="padding:10px 0; border-bottom:1px solid ${C.line}; font-family:${SANS}; font-size:15px; font-weight:700; white-space:nowrap; color:${C.ink};">${eur(l.unitCents * l.qty)}</td>
@@ -101,7 +103,7 @@ export function renderCardBuybackCustomerEmail(d: CardBuybackInput, calc: Buybac
   const text = [
     `Hoi ${d.firstName},`, "", title, intro, "", `Jij krijgt ${amount} voor ${cards(calc.count)}.`, "",
     "Stuur je pakket naar:", ...BUYBACK_ADDRESS, `Leg er een briefje bij met je naam en e-mailadres: ${name}, ${d.email}`, "",
-    "Jouw kaarten:", ...calc.lines.map((l) => `- ${l.qty} x ${l.name}, ${l.set} ${l.label}: ${eur(l.unitCents * l.qty)}`), `Totaal: ${amount}`, "",
+    "Jouw kaarten:", ...lines.map((l) => `- ${l.qty} x ${l.name}, ${l.set} ${l.label}: ${eur(l.unitCents * l.qty)}`), `Totaal: ${amount}`, "",
     `Uitbetaling: op de rekening van ${d.holder} (${iban})`, "", ...STEPS.map(([t, s], i) => `${i + 1}. ${t}. ${s.replace("{email}", SHOP_EMAIL)}`), "", FINE, "", `Vragen? Mail naar ${SHOP_EMAIL}.`, "", "Cards Center", "",
     `Verkoopvoorwaarden losse kaarten, versie ${TERMS_VERSION}. Hiermee ging je akkoord bij je aanvraag.`,
     ...CARD_BUYBACK_TERMS.flatMap(([t, l], i) => ["", `${i + 1}. ${t}`, ...l.map((x, j) => `${i + 1}.${j + 1} ${x}`)]),
@@ -122,8 +124,7 @@ export function renderCardBuybackShopEmail(d: CardBuybackInput, calc: BuybackCal
     plain(d.holder).includes(plain(d.lastName)) ? "" : "De naam op de bankrekening is anders dan de naam van de klant. Vraag dit na voordat je uitbetaalt.",
     calc.totalCents >= 50000 ? "€500 of meer: vraag het adres en een ondertekende inkoopverklaring." : "",
   ].filter(Boolean).join(" ");
-  // duurste eerst: daar zit het risico op een foute prijs
-  const lines = [...calc.lines].sort((a, b) => b.unitCents - a.unitCents);
+  const lines = ordered(calc);
   const cell = (s: string, align = "left", strong = false) => `<td align="${align}" style="padding:7px 8px 7px 0; border-bottom:1px solid ${C.line}; font-family:${SANS}; font-size:14px; color:${strong ? C.ink : C.ink2};${strong ? " font-weight:700;" : ""}">${s}</td>`;
   const inner = `<h1 style="margin:0 0 4px; font-family:${ANTON}; font-size:28px; line-height:1.1; font-weight:700; text-transform:uppercase; color:${C.ink};">Losse kaarten ${amount}</h1>
 ${p(`${cards(calc.count)}. ${meta.customerMailed ? "De klant heeft het verzendadres automatisch gekregen. " : ""}Beantwoorden gaat rechtstreeks naar de klant.`, C.ink2, 13, 14)}

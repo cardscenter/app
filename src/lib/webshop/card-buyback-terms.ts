@@ -9,7 +9,7 @@
  *
  * Tekst gewijzigd = TERMS_VERSION ophogen. De aanvraag stuurt de versie mee die de klant zag en beide mails noemen hem.
  */
-export const TERMS_VERSION = "8 december 2026 (2)";
+export const TERMS_VERSION = "7 december 2026";
 export const RETURN_FEE = "€10,95";
 
 /** [kop, bepalingen] */
@@ -25,7 +25,7 @@ export const CARD_BUYBACK_TERMS: [string, string[]][] = [
     "Tot dat moment mag jij je bedenken en mogen wij een aanvraag, een pakket of een kaart weigeren.",
   ]],
   ["De prijs", [
-    "Je krijgt 80% van de marktwaarde op de dag van je aanvraag. De marktwaarde stellen wij vast aan de hand van marktprijzen.",
+    "Je krijgt 80% van de marktwaarde op de dag van je aanvraag. De marktwaarde stellen wij vast aan de hand van marktprijzen en kan afwijken van prijzen op andere websites.",
     "De prijs geldt als je het pakket binnen 5 dagen na je aanvraag verstuurt en het binnen 14 dagen na je aanvraag bij ons is. Komt het later, dan mogen we rekenen met de marktwaarde op de dag waarop we het ontvangen.",
     "Prijzen komen uit een automatisch systeem en daar kan een fout in zitten. We zijn niet gebonden aan een prijs die door een fout van het systeem, een verkeerde kaart of een tikfout duidelijk afwijkt van de echte waarde, ook niet als die prijs in je bevestigingsmail staat. Je krijgt dan een nieuw voorstel.",
     "We kopen maximaal 4 exemplaren van dezelfde kaart per persoon per 30 dagen. Aanvragen vanaf hetzelfde adres, met dezelfde bankrekening of onder verschillende namen tellen we bij elkaar op.",
@@ -46,7 +46,7 @@ export const CARD_BUYBACK_TERMS: [string, string[]][] = [
     "Pakketten waarvoor we moeten bijbetalen, mogen we weigeren.",
   ]],
   ["De controle", [
-    "We controleren het pakket zo snel mogelijk, meestal binnen 48 uur na ontvangst. In drukke weken, in het weekend, op feestdagen of als we iets moeten uitzoeken, kan het langer duren.",
+    "Binnen 24 uur nadat je pakket bij ons is, controleren we de kaarten en maken we het geld over voor de kaarten die we goedkeuren. In het weekend, op feestdagen, in drukke weken, bij grote zendingen of als we iets moeten uitzoeken, kan het langer duren.",
     "We mogen het openen en controleren van je pakket filmen en foto's maken van de kaarten. Die beelden gebruiken we alleen om vast te leggen wat we hebben ontvangen.",
     "Ontbreken er kaarten, zitten er andere kaarten in of is het pakket beschadigd, dan laten we je dat per e-mail weten. We betalen alleen voor kaarten die we echt hebben ontvangen en goedgekeurd.",
   ]],
@@ -65,7 +65,7 @@ export const CARD_BUYBACK_TERMS: [string, string[]][] = [
     "Blijkt na de uitbetaling dat een kaart vals, bewerkt of gestolen was, of dat je hem niet mocht verkopen, dan betaal je het bedrag van die kaart binnen 14 dagen na ons verzoek terug. Is de kaart echt en mogen we hem teruggeven, dan krijg je hem terug.",
   ]],
   ["Uitbetaling", [
-    "We betalen alleen uit op een bankrekening die op jouw naam staat, na goedkeuring van de kaarten. Het geld maken we binnen 24 uur na die goedkeuring over, tenzij we volgens deze voorwaarden mogen wachten. Je bank bepaalt wanneer het op je rekening staat. We betalen niet contant en niet aan iemand anders.",
+    "We betalen alleen uit op een bankrekening die op jouw naam staat, na goedkeuring van de kaarten. Je bank bepaalt wanneer het geld op je rekening staat. We betalen niet contant en niet aan iemand anders.",
     "We mogen je vragen te laten zien wie je bent, dat de bankrekening van jou is of hoe je aan de kaarten komt. Tot we dat hebben, mogen we wachten met uitbetalen. Laat je het niet zien, dan gaat de koop niet door en krijg je de kaarten op jouw kosten terug.",
     "Je zorgt dat je IBAN klopt. Hebben we betaald op het IBAN dat jij opgaf, dan hebben we aan onze verplichting voldaan. Was het nummer fout, dan helpen we je om het geld terug te vragen.",
     "Wat je ons nog moet betalen, mogen we aftrekken van je uitbetaling.",
