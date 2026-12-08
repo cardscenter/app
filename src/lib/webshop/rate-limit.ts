@@ -17,3 +17,8 @@ export function hits(key: string, windowMs: number, max: number): boolean {
   map.set(key, list);
   return true;
 }
+
+/** Neemt de laatst getelde aanroep terug, zodat alleen mislukte pogingen blijven staan. */
+export function unhit(key: string) {
+  g.__bulkRate?.get(key)?.pop();
+}

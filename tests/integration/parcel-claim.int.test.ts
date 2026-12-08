@@ -124,6 +124,19 @@ describe("pakketmelding webshop", () => {
     expect(last).toBe(429);
   });
 
+  it("telt goede opzoekingen en storingen niet als foute poging", async () => {
+    const o = order(), find = async (email: string) => (await lookupPost(new NextRequest("http://x/api", { method: "POST", headers: { origin: H.origin, "x-forwarded-for": "10.9.9.10" }, body: JSON.stringify({ v: 1, order: o, email }) }))).status;
+    const good = new Set<number>();
+    for (let i = 0; i < 45; i++) good.add(await find("pakkettest@example.com"));
+    expect([...good]).toEqual([200]);
+    shop.down = true;
+    for (let i = 0; i < 25; i++) await find("pakkettest@example.com");
+    shop.down = false;
+    const bad: number[] = [];
+    for (let i = 0; i < 21; i++) bad.push(await find("fout@example.com"));
+    expect(bad).toEqual([...Array(20).fill(404), 429]);
+  });
+
   it("niet verzonden, digitaal, en zonder Sendcloud", async () => {
     expect((await lookup(order({ extra: { fulfillments: [] } }))).body.order.state).toBe("NOT_SHIPPED");
     expect((await lookup(order({ extra: { requiresShipping: false }, lines: [{ quantity: 1, lineItem: { id: "gid://shopify/LineItem/1", title: "Code", variantTitle: null, requiresShipping: false, image: null } }] }))).body.order.state).toBe("DIGITAL");

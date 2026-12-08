@@ -9,12 +9,12 @@ import { clientIp, webshopOrigin, webshopOriginRequired, webshopPreflight, websh
 import { claimRules, findClaimOrder, publicClaimOrder } from "@/lib/webshop/parcel-claim";
 import { lookupSchema, normalizeOrderName } from "@/lib/webshop/parcel-claim-core";
 import { claimLocale } from "@/lib/webshop/parcel-claim-text";
-import { hits } from "@/lib/webshop/rate-limit";
+import { hits, unhit } from "@/lib/webshop/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const HOUR = 3600_000;
+const HOUR = 3600_000, DAY = 24 * HOUR;
 
 export function OPTIONS(req: NextRequest) {
   return webshopPreflight(webshopOrigin(req.headers.get("origin")));
@@ -30,13 +30,20 @@ export async function POST(req: NextRequest) {
   const d = parsed.data, name = normalizeOrderName(d.order), locale = claimLocale(d.locale);
   if (!name || d.website) return reply(origin, 404, { ok: false, error: "notfound" });
 
+  // Raden tegengaan: foute combinaties tellen streng. Een goede opzoeking (of een storing bij ons) halen we er weer af,
+  // zodat een klant gerust door zijn bestellingen kan klikken. Vooraf tellen, anders glipt een salvo tegelijk erdoor.
   const ip = clientIp(req.headers);
-  if (!hits(`claim-find:${ip}`, HOUR, 30) || !hits(`claim-find-day:${ip}`, 24 * HOUR, 100) || !hits(`claim-find-order:${name}`, HOUR, 20)) return reply(origin, 429, { ok: false, error: "rate" });
+  const wrong: [string, number, number][] = [[`claim-wrong:${ip}`, HOUR, 20], [`claim-wrong-day:${ip}`, DAY, 60], [`claim-wrong-order:${name}`, HOUR, 20]];
+  const counted: string[] = [], undo = () => counted.splice(0).forEach(unhit);
+  const allowed = hits(`claim-find:${ip}`, HOUR, 150) && wrong.every(([key, ms, max]) => hits(key, ms, max) && counted.push(key));
+  if (!allowed) { undo(); return reply(origin, 429, { ok: false, error: "rate" }); }
   try {
     const order = await findClaimOrder(name, d.email);
     if (!order) return reply(origin, 404, { ok: false, error: "notfound" });
+    undo();
     return reply(origin, 200, { ok: true, order: await publicClaimOrder(order, locale), rules: claimRules(locale) });
   } catch (err) {
+    undo();
     console.error("[parcel-claim] opzoeken mislukt:", (err as Error).message);
     return reply(origin, 503, { ok: false, error: "unavailable" });
   }
