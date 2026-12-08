@@ -87,7 +87,10 @@ export type AdminAction =
   | "SAVE_CARDMARKET_ENTRY"
   | "DELETE_CARDMARKET_ENTRY"
   | "SAVE_MARGIN_PURCHASE"
-  | "DELETE_MARGIN_PURCHASE";
+  | "DELETE_MARGIN_PURCHASE"
+  // Pakketmeldingen webshop (2026-12-09)
+  | "UPDATE_PARCEL_CLAIM"
+  | "MAIL_PARCEL_CLAIM";
 
 export type AdminTargetType =
   | "USER"
@@ -123,7 +126,8 @@ export type AdminTargetType =
   | "BULK_PRICE"
   | "SHOPIFY_PAYOUT"
   | "CARDMARKET_ENTRY"
-  | "MARGIN_PURCHASE";
+  | "MARGIN_PURCHASE"
+  | "PARCEL_CLAIM";
 
 /**
  * Log an admin or system action.

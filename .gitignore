@@ -52,6 +52,9 @@ dev.db-journal
 /public/uploads/*
 !/public/uploads/.gitkeep
 
+# privé-bestanden lokaal (pakketmeldingen); productie gebruikt R2
+/.private-files/
+
 # dev-server logfiles
 *.log
 

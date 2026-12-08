@@ -43,9 +43,10 @@ async function getToken(force = false): Promise<string> {
   return j.access_token;
 }
 
-export async function shopifyGraphql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+/** `attempts`: minder pogingen als er een klant op het antwoord wacht. */
+export async function shopifyGraphql<T>(query: string, variables: Record<string, unknown> = {}, { attempts = 7 } = {}): Promise<T> {
   let renewed = false;
-  for (let attempt = 0; attempt < 7; attempt++) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     const token = await getToken();
     const res = await fetch(`https://${shopifyDomain()}/admin/api/${API_VERSION}/graphql.json`, {
       method: "POST",

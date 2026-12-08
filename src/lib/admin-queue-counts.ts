@@ -9,6 +9,7 @@ export type AdminQueueCounts = {
   disputes: number;
   activeDisputes: number;
   shippingIssues: number;
+  parcelClaims: number;
   verifications: number;
   withdrawals: number;
   buybacks: number;
@@ -26,6 +27,7 @@ export async function getAdminQueueCounts(): Promise<AdminQueueCounts> {
     disputes,
     activeDisputes,
     shippingIssues,
+    parcelClaims,
     verifications,
     withdrawals,
     buybacks,
@@ -39,6 +41,7 @@ export async function getAdminQueueCounts(): Promise<AdminQueueCounts> {
     prisma.disputeV2.count({ where: { status: "ESCALATED" } }),
     prisma.disputeV2.count({ where: { status: { in: ["OPEN", "SELLER_RESPONDED", "MEDIATION"] } } }),
     prisma.shippingIssue.count({ where: { status: { in: ["OPEN", "INVESTIGATING"] } } }),
+    prisma.parcelClaim.count({ where: { closedAt: null } }),
     prisma.verificationRequest.count({ where: { status: "PENDING" } }),
     prisma.withdrawalRequest.count({ where: { status: "PENDING" } }),
     prisma.buybackRequest.count({ where: { status: { in: ["PENDING", "RECEIVED", "INSPECTING"] } } }),
@@ -61,6 +64,7 @@ export async function getAdminQueueCounts(): Promise<AdminQueueCounts> {
     disputes,
     activeDisputes,
     shippingIssues,
+    parcelClaims,
     verifications,
     withdrawals,
     buybacks,

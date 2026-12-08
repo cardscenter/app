@@ -208,7 +208,10 @@ export async function renderClaimPdf(d: ClaimPdfData): Promise<Uint8Array> {
   const photos: { label: string; img: PDFImage }[] = [];
   for (const p of d.photos) {
     const type = sniffImage(p.data);
-    if (type) photos.push({ label: NL.photo[p.kind], img: type === "image/png" ? await doc.embedPng(p.data) : await doc.embedJpg(p.data) });
+    if (!type) continue;
+    // een kapotte foto mag de verklaring niet tegenhouden; het bestand zelf staat nog bij de melding
+    const img = await (type === "image/png" ? doc.embedPng(p.data) : doc.embedJpg(p.data)).catch(() => null);
+    if (img && img.width > 0 && img.height > 0) photos.push({ label: NL.photo[p.kind], img });
   }
   if (photos.length) {
     newPage();

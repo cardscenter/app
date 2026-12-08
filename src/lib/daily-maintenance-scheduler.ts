@@ -39,6 +39,7 @@ const DAILY_JOBS = [
   "cleanup-notifications",
   // Webshop-margeregeling: nieuwe Shopify-uitbetalingen uitsplitsen
   "sync-payout-specs",
+  "cleanup-parcel-claims",
 ] as const satisfies readonly CronJobName[];
 
 const MONTHLY_JOBS = ["reset-free-upsells"] as const satisfies readonly CronJobName[];

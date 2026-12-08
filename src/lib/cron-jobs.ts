@@ -477,6 +477,12 @@ export const CRON_JOB_META: Record<CronJobName, CronJobMeta> = {
     schedule: "Dagelijks 04:30 UTC (in-process)",
     allowManualRun: true,
   },
+  "cleanup-parcel-claims": {
+    description:
+      "Pakketmeldingen webshop: verwijdert 12 maanden na het sluiten van een melding de foto's, de ondertekende verklaring en de persoonsgegevens. Kenmerk, ordernummer en uitkomst blijven staan. Draait elke nacht mee in de daily-maintenance-scheduler.",
+    schedule: "Dagelijks 04:30 UTC (in-process)",
+    allowManualRun: true,
+  },
 };
 
 export type CronRunner = () => Promise<{ itemsProcessed: number; result: object }>;
@@ -501,6 +507,11 @@ const RAW_CRON_JOBS: Record<CronJobName, CronRunner> = {
     const { syncPayoutSpecs } = await import("@/lib/webshop/payout-specs");
     const r = await syncPayoutSpecs({ budgetMs: 240_000 });
     return { itemsProcessed: r.updated, result: r };
+  },
+  "cleanup-parcel-claims": async () => {
+    const { cleanupParcelClaims } = await import("@/lib/webshop/parcel-claim");
+    const r = await cleanupParcelClaims();
+    return { itemsProcessed: r.purged, result: r };
   },
   "webshop-restock-digest": async () => {
     const { runRestockDigest } = await import("@/lib/webshop/restock");

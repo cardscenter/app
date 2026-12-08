@@ -3205,6 +3205,83 @@ model WebshopRestockRequest {
   @@index([variantId])
 }
 
+// Pakketprobleem melden via de webshop (2026-12-09). Eén melding per pakket tegelijk: openKey is gevuld zolang de
+// melding loopt en uniek. JSON-velden als tekst. Persoonsgegevens en bestanden gaan 12 maanden na sluiten weg
+// (job cleanup-parcel-claims, purgedAt).
+model ParcelClaim {
+  id               String    @id @default(cuid())
+  reference        String    @unique // PM-7K3QXD
+  openKey          String?   @unique // "<orderId>/<parcelKey>" zolang de melding open is
+  kind             String    // NOT_RECEIVED | LOST | DAMAGED | MISSING | WRONG_ITEM
+  status           String    @default("NEW") // NEW | INVESTIGATING | WAITING_CUSTOMER | RESOLVED | REJECTED
+  locale           String    @default("nl")
+  shopBase         String    // bv. https://cards-center.nl of https://cards-center.eu/de-de
+
+  orderId          String    // Shopify-order-id (cijfers)
+  orderName        String    // #CC512345
+  orderedAt        DateTime
+  parcelKey        String    // "<fulfillmentId>-<volgnummer>"
+  shippedAt        DateTime?
+  trackingNumber   String?
+  trackingUrl      String?   // bevat de postcode: alleen voor admin
+  carrier          String    // POSTNL | DPD | OTHER
+  carrierName      String
+  parcelType       String    // MAILBOX | PARCEL | PICKUP | REGISTERED | UNKNOWN
+  track            String    // TrackSummary
+  trackCheckedAt   DateTime?
+  deliveredAt      DateTime?
+
+  email            String    // van de order, niet van het formulier
+  fullName         String
+  street           String
+  houseNumber      String
+  addition         String?
+  postalCode       String
+  city             String
+  country          String
+  phone            String?
+  addressCheck     String    // AddressCheck: vergelijking met de order, alleen voor de winkel
+
+  checks           String    @default("[]")
+  statements       String    @default("[]")
+  statementVersion String?
+  items            String    @default("[]") // [{ id, title, qty }]
+  wasOpened        String?   // yes | no | unknown
+  hasPackaging     Boolean   @default(true)
+  explanation      String?
+  receivedInstead  String?
+  place            String?
+  signedAt         DateTime?
+
+  internalNote     String?
+  customerMailedAt DateTime?
+  shopMailedAt     DateTime?
+  receivedAt       DateTime? // klant klikte "Toch ontvangen"
+  closedAt         DateTime?
+  purgedAt         DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  files            ParcelClaimFile[]
+
+  @@index([status, createdAt])
+  @@index([orderId])
+  @@index([closedAt, purgedAt])
+}
+
+model ParcelClaimFile {
+  id          String      @id @default(cuid())
+  claimId     String
+  claim       ParcelClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  kind        String      // PDF of een fotosoort
+  key         String      @unique // pad in de privé-opslag (private-files.ts)
+  contentType String
+  size        Int
+  createdAt   DateTime    @default(now())
+
+  @@index([claimId])
+}
+
 // Webshop-margeregeling (2026-12-04): specificatie per Shopify Payments-uitbetaling, zodat de wekelijkse
 // bankregel in Jortt gesplitst kan worden in omzet margekaarten / 21%-producten / verzending / terug / kosten.
 // Bedragen in EUR incl. btw; de som van alle velden = amount (afrondingscent zit in fees).

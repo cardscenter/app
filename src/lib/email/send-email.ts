@@ -24,6 +24,8 @@ interface SendEmailArgs {
   headers?: Record<string, string>;
   /** Antwoordadres voor deze ene mail (wint van EMAIL_REPLY_TO), bv. de klant bij een interne melding. */
   replyTo?: string;
+  /** Bijlagen, samen hooguit 40 MB na codering (grens van Resend). */
+  attachments?: { filename: string; content: Buffer; contentType?: string }[];
 }
 
 interface SendEmailResult {
@@ -67,6 +69,7 @@ export async function sendEmail(args: SendEmailArgs): Promise<SendEmailResult> {
       text: args.text,
       ...(replyTo ? { replyTo } : {}),
       ...(args.headers ? { headers: args.headers } : {}),
+      ...(args.attachments?.length ? { attachments: args.attachments } : {}),
     });
     if (error) {
       throw new Error(`Resend kon de e-mail niet versturen: ${error.message}`);
@@ -84,7 +87,7 @@ export async function sendEmail(args: SendEmailArgs): Promise<SendEmailResult> {
   // de dev-server output. Geen e-mail wordt daadwerkelijk verstuurd.
   const separator = "─".repeat(60);
   console.log(
-    `\n📧 [EMAIL MOCK]\n${separator}\nTo:      ${args.to}${args.replyTo ? `\nReply-To: ${args.replyTo}` : ""}\nSubject: ${args.subject}\n${separator}\n${args.text}\n${separator}\n`,
+    `\n📧 [EMAIL MOCK]\n${separator}\nTo:      ${args.to}${args.replyTo ? `\nReply-To: ${args.replyTo}` : ""}\nSubject: ${args.subject}${args.attachments?.length ? `\nBijlagen: ${args.attachments.map((a) => `${a.filename} (${a.content.length} bytes)`).join(", ")}` : ""}\n${separator}\n${args.text}\n${separator}\n`,
   );
   return { mocked: true };
 }

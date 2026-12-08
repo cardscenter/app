@@ -3,7 +3,7 @@
  * Wijzigt er iets aan wat de klant ondertekent, verhoog dan STATEMENT_VERSION: een klant met de oude tekst op het scherm
  * krijgt dan eerst de nieuwe te zien. Pas altijd de drie talen tegelijk aan.
  */
-import type { CheckKey, ClaimKind, ParcelType, PhotoKind, StatementKey } from "./parcel-claim-core";
+import type { Carrier, CheckKey, ClaimKind, ParcelType, PhotoKind, StatementKey } from "./parcel-claim-core";
 
 export const STATEMENT_VERSION = "2026-12-09";
 
@@ -96,3 +96,7 @@ export const CLAIM_TEXT: Record<ClaimLocale, ClaimTexts> = {
     mayStillArrive: "Es kann gut sein, dass dein Paket noch zugestellt wird. Es kommt öfter vor, dass PostNL ein Paket als zugestellt scannt, obwohl es noch unterwegs ist.",
   },
 };
+
+const GENERIC: Record<ClaimLocale, string> = { nl: "de vervoerder", en: "the carrier", de: "der Versanddienst" };
+/** De melding dat het pakket nog kan komen, zonder PostNL te noemen als een ander het bezorgt. */
+export const mayStillArriveText = (l: ClaimLocale, carrier: Carrier) => CLAIM_TEXT[l].mayStillArrive.replace("PostNL", carrier === "POSTNL" ? "PostNL" : carrier === "DPD" ? "DPD" : GENERIC[l]);

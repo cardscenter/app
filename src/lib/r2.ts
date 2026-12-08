@@ -75,7 +75,7 @@ export async function r2GetObject(
   }
 }
 
-export async function r2DeleteObject(key: string): Promise<void> {
+export async function r2DeleteObject(key: string, opts: { strict?: boolean } = {}): Promise<void> {
   // No-op-safe: een ontbrekend object geeft bij R2 geen error, en netwerk-
   // fouten loggen we maar laten we niet de cron breken.
   try {
@@ -83,6 +83,8 @@ export async function r2DeleteObject(key: string): Promise<void> {
       new DeleteObjectCommand({ Bucket: bucket, Key: key }),
     );
   } catch (err) {
+    // strict: de aanroeper moet weten dat het bestand er nog staat (persoonsgegevens)
+    if (opts.strict) throw err;
     console.warn(`[r2] kon object niet verwijderen: ${key}`, err);
   }
 }
