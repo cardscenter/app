@@ -6,7 +6,7 @@ import { getAppUrl } from "@/lib/email/layout";
 import { BUYBACK_ERA_START, checkBuybackEligibility, getAvailableVariants, getBuybackPrice, isBulkOnlyRarity } from "@/lib/buyback-pricing";
 import { printedKey, printedNumber } from "@/lib/pokewallet/reprint-sets";
 import { CARD_BUYBACK_RULES, CARD_STATE, type CardCatalog, type CatalogCard, type CatalogSet } from "./card-buyback-config";
-import { CARD_BUYBACK_TERMS, TERMS_VERSION } from "./card-buyback-terms";
+import { TERMS_LABEL, TERMS_TEXT, TERMS_VERSION } from "./card-buyback-terms";
 import images from "./card-images.json";
 import { hits } from "./rate-limit";
 
@@ -70,7 +70,7 @@ async function buildCatalog(): Promise<CardCatalog> {
     cards.push([c.id, c.name, printed ?? c.localId, i, cents, state, pickImage(code, c, printed)]);
   }
   const v = createHash("sha1").update(JSON.stringify([CARD_BUYBACK_RULES, cards.map((c) => [c[0], c[4], c[5]])])).digest("hex").slice(0, 12);
-  return { v, rules: CARD_BUYBACK_RULES, terms: { version: TERMS_VERSION, text: CARD_BUYBACK_TERMS }, cdn: CDN, app: getAppUrl(), sets, cards };
+  return { v, rules: CARD_BUYBACK_RULES, terms: { version: TERMS_VERSION, label: TERMS_LABEL.nl, text: TERMS_TEXT.nl }, cdn: CDN, app: getAppUrl(), sets, cards };
 }
 
 export async function getCardCatalog(): Promise<CardCatalog> {

@@ -7,9 +7,23 @@
  * laten vernietigen (art. 6:233, 6:236 en 6:237 BW), zoals omgekeerde bewijslast, kaarten verbeurd verklaren of een
  * korte vervaltermijn: zo'n bepaling telt bij de rechter helemaal niet mee.
  *
- * Tekst gewijzigd = TERMS_VERSION ophogen. De aanvraag stuurt de versie mee die de klant zag en beide mails noemen hem.
+ * Tekst gewijzigd = TERMS_VERSION (en TERMS_LABEL) ophogen en de vertalingen card-buyback-terms-en.ts en -de.ts
+ * meenemen. De aanvraag stuurt de versie mee die de klant zag en beide mails noemen hem.
  */
+import { CARD_BUYBACK_TERMS_DE } from "./card-buyback-terms-de";
+import { CARD_BUYBACK_TERMS_EN } from "./card-buyback-terms-en";
+
+export type BuybackLocale = "nl" | "en" | "de";
+/** taal van de webshop ("de", "en", "nl", ook "de-DE"); onbekend = Nederlands */
+export const buybackLocale = (v?: string | null): BuybackLocale => {
+  const l = (v ?? "").slice(0, 2).toLowerCase();
+  return l === "en" || l === "de" ? l : "nl";
+};
+
+/** in elke taal gelijk: hiermee controleert de app of de klant de geldende versie zag */
 export const TERMS_VERSION = "7 december 2026";
+/** dezelfde datum zoals de klant hem leest */
+export const TERMS_LABEL: Record<BuybackLocale, string> = { nl: TERMS_VERSION, en: "7 December 2026", de: "7. Dezember 2026" };
 export const RETURN_FEE = "€10,95";
 
 /** [kop, bepalingen] */
@@ -86,3 +100,5 @@ export const CARD_BUYBACK_TERMS: [string, string[]][] = [
     "Op deze voorwaarden is het Nederlands recht van toepassing. Woon je in een ander land van de EU, dan houd je de bescherming die de wet daar aan consumenten geeft.",
   ]],
 ];
+
+export const TERMS_TEXT: Record<BuybackLocale, [string, string[]][]> = { nl: CARD_BUYBACK_TERMS, en: CARD_BUYBACK_TERMS_EN, de: CARD_BUYBACK_TERMS_DE };

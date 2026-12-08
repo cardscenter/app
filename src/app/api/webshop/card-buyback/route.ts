@@ -2,6 +2,7 @@
  * Losse kaarten verkopen via de webshop (2026-12-08).
  *
  * GET  = kaartenlijst met inkoopprijzen voor de pagina (openbaar, een uur gecachet in het geheugen).
+ *        ?lang=en of ?lang=de geeft de verkoopvoorwaarden in die taal, de rest is gelijk.
  * POST = aanvraag: wij rekenen het bedrag na met diezelfde lijst en mailen de klant meteen het verzendadres, plus een
  *        melding naar de winkel. Er zit bewust geen goedkeurstap tussen (besluit Youri). Daarom zijn foute prijzen al
  *        uit de lijst gehaald (buyback-price-check.ts) en geldt een maximum per kaart.
@@ -17,7 +18,7 @@ import { BULK_NOTIFY_EMAIL, BULK_SHOP_EMAIL } from "@/lib/webshop/bulk-request";
 import { cardBuybackRateLimit, getCardCatalog } from "@/lib/webshop/card-buyback";
 import { CARD_BUYBACK_RULES, calculateCardBuyback, cardBuybackSchema, type CardCatalog } from "@/lib/webshop/card-buyback-config";
 import { renderCardBuybackCustomerEmail, renderCardBuybackShopEmail } from "@/lib/webshop/card-buyback-email";
-import { TERMS_VERSION } from "@/lib/webshop/card-buyback-terms";
+import { TERMS_LABEL, TERMS_TEXT, TERMS_VERSION, buybackLocale, type BuybackLocale } from "@/lib/webshop/card-buyback-terms";
 import { clientIp, webshopOrigin, webshopOriginRequired, webshopPreflight, webshopReply as reply } from "@/lib/webshop/cors";
 
 export const runtime = "nodejs";
@@ -27,16 +28,18 @@ export function OPTIONS(req: NextRequest) {
   return webshopPreflight(webshopOrigin(req.headers.get("origin")));
 }
 
-// Railway comprimeert niet zelf: 950 kB zonder, 210 kB met gzip. Eén keer inpakken per versie van de lijst.
-let packed: { data: CardCatalog; body: Uint8Array<ArrayBuffer> } | null = null;
+// Railway comprimeert niet zelf: 950 kB zonder, 210 kB met gzip. Eén keer inpakken per versie van de lijst en per taal.
+const packed: Partial<Record<BuybackLocale, { data: CardCatalog; body: Uint8Array<ArrayBuffer> }>> = {};
 
 export async function GET(req: NextRequest) {
   try {
-    const data = await getCardCatalog();
+    const data = await getCardCatalog(), lang = buybackLocale(req.nextUrl.searchParams.get("lang"));
+    const inLang = () => ({ ...data, terms: { version: TERMS_VERSION, label: TERMS_LABEL[lang], text: TERMS_TEXT[lang] } });
     const headers = { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=600", Vary: "Accept-Encoding" };
-    if (!req.headers.get("accept-encoding")?.includes("gzip")) return NextResponse.json(data, { headers });
-    if (packed?.data !== data) packed = { data, body: new Uint8Array(gzipSync(JSON.stringify(data))) };
-    return new NextResponse(packed.body, { headers: { ...headers, "Content-Type": "application/json", "Content-Encoding": "gzip" } });
+    if (!req.headers.get("accept-encoding")?.includes("gzip")) return NextResponse.json(inLang(), { headers });
+    let p = packed[lang];
+    if (p?.data !== data) p = packed[lang] = { data, body: new Uint8Array(gzipSync(JSON.stringify(inLang()))) };
+    return new NextResponse(p.body, { headers: { ...headers, "Content-Type": "application/json", "Content-Encoding": "gzip" } });
   } catch (err) {
     console.error("[card-buyback] lijst mislukt:", (err as Error).message);
     return NextResponse.json({ error: "catalog" }, { status: 503, headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" } });

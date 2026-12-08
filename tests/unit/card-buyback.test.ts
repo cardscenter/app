@@ -1,9 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getPriceDoubt } from "@/lib/buyback-price-check";
 import { getAvailableVariants, getBuybackPrice, getTrustedPrice } from "@/lib/buyback-pricing";
-import { CARD_BUYBACK_TERMS } from "@/lib/webshop/card-buyback-terms";
+import { CARD_BUYBACK_TERMS, TERMS_TEXT, buybackLocale } from "@/lib/webshop/card-buyback-terms";
 import { REPRINT_SETS, printedKey, printedNumber, sameCardName } from "@/lib/pokewallet/reprint-sets";
 import { calculateCardBuyback, cardBuybackSchema, cardImage, cardLabel, type CardCatalog } from "@/lib/webshop/card-buyback-config";
+import { renderCardBuybackCustomerEmail, renderCardBuybackShopEmail } from "@/lib/webshop/card-buyback-email";
+
+vi.mock("server-only", () => ({}));
 
 const NOW = Date.parse("2026-12-08T06:00:00Z");
 const fresh = { priceUpdatedAt: "2026-12-07T03:21:12Z" };
@@ -58,7 +61,7 @@ describe("inkoopprijs", () => {
 });
 
 const catalog: CardCatalog = {
-  v: "x", rules: { rate: 0.8, min: 30, maxQty: 4 }, terms: { version: "1", text: [] }, cdn: "https://cdn/", app: "https://app",
+  v: "x", rules: { rate: 0.8, min: 30, maxQty: 4 }, terms: { version: "1", label: "1", text: [] }, cdn: "https://cdn/", app: "https://app",
   sets: [["sv09", "Journey Together", "2025-03-28", "159"]],
   cards: [["a", "Blaziken ex", "024", 0, 1010, 0, "sx.webp?v=1"], ["b", "Caterpie", "001", 0, 0, 1, "acard-b-low.jpg"], ["c", "Umbreon", "161", 0, 0, 2, ""]],
 };
@@ -108,5 +111,39 @@ describe("verkoopvoorwaarden", () => {
     expect(t).toContain("80% van de marktwaarde");
     expect(t).toContain("maximaal 4 exemplaren");
     expect(t).not.toMatch(/[–—]/);
+  });
+  it("Engels en Duits hebben dezelfde artikelen en bedragen", () => {
+    const shape = (l: [string, string[]][]) => l.map(([, x]) => x.length);
+    // getallen per bepaling, los van notatie (10,95 of 10.95)
+    const nums = (l: [string, string[]][]) => l.map(([, x]) => x.map((z) => (z.match(/[0-9]+([.,][0-9]+)?/g) ?? []).map((n) => n.replace(",", ".")).sort()));
+    for (const lang of ["en", "de"] as const) {
+      expect(shape(TERMS_TEXT[lang])).toEqual(shape(TERMS_TEXT.nl));
+      expect(nums(TERMS_TEXT[lang])).toEqual(nums(TERMS_TEXT.nl));
+      expect(JSON.stringify(TERMS_TEXT[lang])).not.toMatch(/[–—]/);
+    }
+  });
+});
+
+describe("klantmail per taal", () => {
+  const mail = (locale: string) => renderCardBuybackCustomerEmail(cardBuybackSchema.parse({ ...valid, locale }), calculateCardBuyback(catalog, [["a", 3]]), "https://cards-center.eu", new Date(NOW));
+  it("kiest de taal van de webshop", () => {
+    expect(["de", "de-DE", "en", "nl", "fr", undefined].map(buybackLocale)).toEqual(["de", "de", "en", "nl", "nl", "nl"]);
+    const nl = mail("nl"), en = mail("en"), de = mail("de");
+    expect(nl.text).toContain("uiterlijk zondag 13 december");
+    expect(en.text).toContain("by Sunday 13 December");
+    expect(en.text).toContain("€30.30");
+    expect(en.text).toContain("The Netherlands");
+    expect(de.text).toContain("Sonntag, 13. Dezember");
+    expect(de.text).toContain("Niederlande");
+    for (const m of [nl, en, de]) {
+      expect(m.html + m.text + m.subject).not.toMatch(/[–—]|undefined|[{]email[}]/);
+      expect(m.text).toContain("NL91 ABNA 0417 1643 00");
+    }
+    for (const m of [en, de]) expect(m.html.replace("Cards Center, losse kaarten", "")).not.toMatch(/ (je|jouw|kaarten|voorwaarden|het|naar) /);
+  });
+  it("de winkelmail blijft Nederlands en noemt de taal van de klant", () => {
+    const m = renderCardBuybackShopEmail(cardBuybackSchema.parse({ ...valid, locale: "de" }), calculateCardBuyback(catalog, [["a", 3]]), { customerMailed: true, market: "cards-center.eu/de" });
+    expect(m.text).toContain("Taal en markt: DE, cards-center.eu/de");
+    expect(m.subject).toContain("Losse kaarten");
   });
 });

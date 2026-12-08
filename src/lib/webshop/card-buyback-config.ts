@@ -19,7 +19,7 @@ export interface CardCatalog {
   /** vingerafdruk van de prijzen; verandert die, dan haalt de pagina de lijst opnieuw op */
   v: string;
   rules: { rate: number; min: number; maxQty: number };
-  terms: { version: string; text: [string, string[]][] };
+  terms: { version: string; /** de versie zoals de klant hem leest */ label: string; text: [string, string[]][] };
   cdn: string;
   app: string;
   sets: CatalogSet[];
