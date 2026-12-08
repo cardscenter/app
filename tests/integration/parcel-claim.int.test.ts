@@ -199,7 +199,10 @@ describe("pakketmelding webshop", () => {
   it("zoekgeraakt, ontbrekend en verkeerd artikel", async () => {
     expect((await submit(await tokenFor(order()), { kind: "LOST", checks: [] })).body.receivedUrl).toContain("/received?t=");
     const foto: [string, Uint8Array][] = [["CONTENT", JPEG]];
-    expect((await submit(await tokenFor(order()), { kind: "MISSING", checks: [], statements: ["missing"], items: [{ id: "12", qty: 1 }], wasOpened: "yes", hasPackaging: false }, foto)).status).toBe(200);
+    expect((await submit(await tokenFor(order()), { kind: "MISSING", checks: [], statements: ["missing"], items: [{ id: "12", qty: 1 }], wasOpened: "no" })).status).toBe(200); // zonder foto's
+    const mail = mails().filter((m) => m.to !== SHOP).at(-1)!.text;
+    expect(mail).toContain("onze voorraad");
+    expect(mail).not.toMatch(/foto|verpakking/i);
     const w = await submit(await tokenFor(order()), { kind: "WRONG_ITEM", checks: [], statements: [], signature: [], truthful: false, place: undefined, items: [{ id: "12", qty: 1 }], receivedInstead: "Elite Trainer Box" }, foto);
     const c = await claim(w.body.reference);
     expect(c.files.map((f) => f.kind)).toEqual(["CONTENT"]); // geen verklaring: dit is onze fout

@@ -43,11 +43,18 @@ export const REQUIRED_STATEMENT: Record<ClaimKind, StatementKey | null> = {
   NOT_RECEIVED: "notReceived", LOST: "notReceived", DAMAGED: "damaged", MISSING: "missing", WRONG_ITEM: null,
 };
 
-/** Welke regels de klant te zien krijgt. Een brievenbuspakje kent geen handtekening of afleverlijst. */
+/** Voor een brievenbuspakje tekent niemand. Kennen we het type niet, dan is het meestal ook een brievenbuspakje. */
+const SIGNATURE_STATEMENTS: StatementKey[] = ["signed", "notSigned", "unknownHandwriting"];
+const canBeSigned = (type: ParcelType) => type !== "MAILBOX" && type !== "UNKNOWN";
+
+/** De regels die op de PDF staan, aangevinkt of niet: zonder de regels over tekenen als die niet van toepassing zijn. */
+export const printedStatements = (type: ParcelType): StatementKey[] => STATEMENT_KEYS.filter((k) => canBeSigned(type) || !SIGNATURE_STATEMENTS.includes(k));
+
+/** Welke regels de klant te zien krijgt. */
 export function statementsFor(kind: ClaimKind, type: ParcelType): StatementKey[] {
   if (kind === "WRONG_ITEM") return [];
   const main: StatementKey[] = kind === "DAMAGED" || kind === "MISSING" ? ["damaged", "missing"] : ["notReceived"];
-  if (type === "MAILBOX") return main;
+  if (!canBeSigned(type)) return main;
   if (kind === "LOST") return [...main, "notSigned"];
   return kind === "NOT_RECEIVED" ? [...main, "notSigned", "unknownHandwriting"] : [...main, "signed", "notSigned"];
 }
@@ -63,11 +70,10 @@ export type PhotoKind = (typeof PHOTO_KINDS)[number];
 export const MAX_PHOTOS = 8;
 export const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 
-/** Verplichte foto's. Is de verpakking al weg, dan vragen we alleen wat er nog wel te fotograferen is. */
+/** Verplichte foto's. Ontbreekt er iets, dan kijkt de winkel dat na in de voorraad en zijn foto's niet nodig. Is de verpakking al weg, dan vragen we alleen wat er nog wel te fotograferen is. */
 export function requiredPhotos(kind: ClaimKind, hasPackaging: boolean): PhotoKind[] {
   const box: PhotoKind[] = hasPackaging ? ["OUTSIDE", "LABEL", "INSIDE"] : [];
   if (kind === "DAMAGED") return [...box, "DAMAGE"];
-  if (kind === "MISSING") return [...box, "CONTENT"];
   return kind === "WRONG_ITEM" ? ["CONTENT"] : [];
 }
 

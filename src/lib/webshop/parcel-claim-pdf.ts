@@ -4,7 +4,7 @@ import path from "path";
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { PLATFORM } from "@/lib/platform-config";
-import { CHECK_KEYS, STATEMENT_KEYS, mayStillArrive, sniffImage, type CheckKey, type ClaimKind, type ParcelType, type PhotoKind, type StatementKey, type Strokes } from "./parcel-claim-core";
+import { CHECK_KEYS, mayStillArrive, printedStatements, sniffImage, type CheckKey, type ClaimKind, type ParcelType, type PhotoKind, type StatementKey, type Strokes } from "./parcel-claim-core";
 import { CLAIM_TEXT, STATEMENT_VERSION, type ClaimLocale } from "./parcel-claim-text";
 
 /**
@@ -162,7 +162,7 @@ export async function renderClaimPdf(d: ClaimPdfData): Promise<Uint8Array> {
     y -= 2;
   };
   heading(d.trackingNumber ? `Ik verklaar over de zending met nummer ${d.trackingNumber}:` : "Ik verklaar over deze zending:");
-  for (const k of STATEMENT_KEYS) tick(d.statements.includes(k), NL.statement[k], t2 && d.statements.includes(k) ? t2.statement[k] : undefined);
+  for (const k of printedStatements(d.parcelType)) tick(d.statements.includes(k), NL.statement[k], t2 && d.statements.includes(k) ? t2.statement[k] : undefined);
 
   if (d.checks.length) {
     heading("Nagekeken door de ontvanger");
@@ -180,7 +180,7 @@ export async function renderClaimPdf(d: ClaimPdfData): Promise<Uint8Array> {
   }
   const extra = [
     ...(d.wasOpened ? [`Was het pakket open of opnieuw dichtgeplakt? ${NL.opened[d.wasOpened]}.`] : []),
-    ...(d.kind === "DAMAGED" || d.kind === "MISSING" ? [d.hasPackaging ? "De ontvanger heeft de verpakking bewaard." : "De ontvanger heeft de verpakking niet meer."] : []),
+    ...(d.kind === "DAMAGED" ? [d.hasPackaging ? "De ontvanger heeft de verpakking bewaard." : "De ontvanger heeft de verpakking niet meer."] : []),
     ...(d.explanation ? [d.explanation] : []),
   ];
   if (extra.length) { heading("Toelichting"); for (const s of extra) write(s, { size: 9.5 }); }

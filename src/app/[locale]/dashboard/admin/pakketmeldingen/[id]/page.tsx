@@ -88,7 +88,7 @@ export default async function AdminParcelClaimPage({ params }: { params: Promise
           <DashboardSection title="Wat de klant meldt">
             <Facts rows={[
               ["Melding", nl.kind[c.kind]], ["Artikelen", c.items.map((i) => `${i.qty} x ${i.title}`).join("\n")], ["Kreeg in plaats daarvan", c.receivedInstead], ["Toelichting", c.explanation],
-              ["Open of dichtgeplakt", c.wasOpened && nl.opened[c.wasOpened as keyof typeof nl.opened]], ["Verpakking bewaard", c.kind === "DAMAGED" || c.kind === "MISSING" ? (c.hasPackaging ? "Ja" : "Nee") : null],
+              ["Open of dichtgeplakt", c.wasOpened && nl.opened[c.wasOpened as keyof typeof nl.opened]], ["Verpakking bewaard", c.kind === "DAMAGED" ? (c.hasPackaging ? "Ja" : "Nee") : null],
               ["Ondertekend", c.signedAt && [c.place, fmt(c.signedAt)].filter(Boolean).join(", ")],
             ]} />
             {(c.statements.length > 0 || c.checks.length > 0) && (

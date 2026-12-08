@@ -29,6 +29,7 @@ const T = {
     mailbox: "Voor een brievenbuspakje kan de vervoerder geen onderzoek doen. Daarom beoordelen we je melding zelf, met je ondertekende verklaring en de trackinggegevens.",
     parcel: "We bekijken je melding en de trackinggegevens. Als afzender kunnen wij de vervoerder een onderzoek laten starten.",
     contents: "We bekijken je melding, je foto's en je verklaring.",
+    missing: "We controleren aan de hand van onze voorraad of het artikel niet is meegestuurd.",
     keep: "Bewaar de verpakking, het verzendlabel en alle inhoud tot we klaar zijn. De vervoerder kan erom vragen.",
     wrong: "We kijken wat er bij het inpakken is misgegaan en mailen je hoe we het oplossen. Bewaar het verkeerde artikel zoals je het kreeg.",
     attached: "Je ondertekende verklaring zit als PDF bij deze mail.",
@@ -47,6 +48,7 @@ const T = {
     mailbox: "The carrier cannot investigate a letterbox parcel. That is why we assess your report ourselves, using your signed statement and the tracking details.",
     parcel: "We will look at your report and the tracking details. As the sender, we can ask the carrier to start an investigation.",
     contents: "We will look at your report, your photos and your statement.",
+    missing: "We will check our stock to see whether the item was left out.",
     keep: "Please keep the packaging, the shipping label and all contents until we are done. The carrier may ask for them.",
     wrong: "We will find out what went wrong when packing your order and email you how we will solve it. Please keep the wrong item as you received it.",
     attached: "Your signed statement is attached to this email as a PDF.",
@@ -65,6 +67,7 @@ const T = {
     mailbox: "Bei einem Briefkastenpäckchen kann der Versanddienst nicht nachforschen. Deshalb prüfen wir deine Meldung selbst, mit deiner unterschriebenen Erklärung und den Sendungsdaten.",
     parcel: "Wir prüfen deine Meldung und die Sendungsdaten. Als Absender können wir beim Versanddienst eine Nachforschung starten lassen.",
     contents: "Wir prüfen deine Meldung, deine Fotos und deine Erklärung.",
+    missing: "Wir prüfen anhand unseres Lagerbestands, ob der Artikel nicht mitgeschickt wurde.",
     keep: "Bewahre die Verpackung, das Versandetikett und den gesamten Inhalt auf, bis wir fertig sind. Der Versanddienst kann danach fragen.",
     wrong: "Wir schauen, was beim Packen schiefgelaufen ist, und schreiben dir, wie wir es lösen. Bewahre den falschen Artikel so auf, wie du ihn bekommen hast.",
     attached: "Deine unterschriebene Erklärung hängt als PDF an dieser E-Mail.",
@@ -113,6 +116,7 @@ const hello = (c: ClaimView) => `<p style="margin:0 0 10px; font-family:${SANS};
 function nextSteps(c: ClaimView): string[] {
   const t = T[c.locale];
   if (c.kind === "WRONG_ITEM") return [t.wrong];
+  if (c.kind === "MISSING") return [t.missing, t.attached];
   if (!mayStillArrive(c.kind)) return [t.contents, t.keep, t.attached];
   return [c.parcelType === "MAILBOX" ? t.mailbox : t.parcel, t.attached];
 }

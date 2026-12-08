@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import {
   CHECK_KEYS, addDeliveryDays, carrierFrom, claimDeadlines, claimSchema, compareAddress, createClaimToken, newReference, normalizeOrderName, parcelTypeFrom,
-  productCodeFromUrl, readClaimToken, requiredPhotos, signatureProblem, sniffImage, splitStreet, statementConflict, statementOutdated, statementsFor,
+  printedStatements, productCodeFromUrl, readClaimToken, requiredPhotos, signatureProblem, sniffImage, splitStreet, statementConflict, statementOutdated, statementsFor,
   summarizeEvents, type ClaimAddress, type Strokes,
 } from "@/lib/webshop/parcel-claim-core";
 import { CLAIM_TEXT, STATEMENT_VERSION } from "@/lib/webshop/parcel-claim-text";
@@ -148,6 +148,7 @@ describe("tokens, ordernummer en foto's", () => {
     expect(requiredPhotos("DAMAGED", true)).toEqual(["OUTSIDE", "LABEL", "INSIDE", "DAMAGE"]);
     expect(requiredPhotos("DAMAGED", false)).toEqual(["DAMAGE"]);
     expect(requiredPhotos("NOT_RECEIVED", true)).toEqual([]);
+    expect(requiredPhotos("MISSING", true)).toEqual([]);
     expect(sniffImage(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("image/jpeg");
     expect(sniffImage(new TextEncoder().encode("<svg onload=alert(1)>"))).toBeNull();
   });
@@ -176,7 +177,13 @@ describe("invoer", () => {
     expect(statementOutdated({ kind: "LOST", statementVersion: "oud" })).toBe(true);
   });
   it("de getoonde regels spreken elkaar nooit verplicht tegen en bestaan in drie talen", () => {
-    expect(statementsFor("NOT_RECEIVED", "MAILBOX")).toEqual(["notReceived"]);
+    for (const type of ["MAILBOX", "UNKNOWN"] as const) {
+      expect(statementsFor("NOT_RECEIVED", type)).toEqual(["notReceived"]);
+      expect(statementsFor("LOST", type)).toEqual(["notReceived"]);
+      expect(statementsFor("DAMAGED", type)).toEqual(["damaged", "missing"]);
+      expect(printedStatements(type)).toEqual(["damaged", "notReceived", "missing"]);
+    }
+    expect(printedStatements("PARCEL")).toHaveLength(6);
     expect(statementsFor("NOT_RECEIVED", "REGISTERED")).toContain("unknownHandwriting");
     const keys = (o: object): string[] => Object.entries(o).flatMap(([k, v]) => (typeof v === "object" ? keys(v).map((x) => `${k}.${x}`) : [k]));
     for (const l of ["en", "de"] as const) expect(keys(CLAIM_TEXT[l])).toEqual(keys(CLAIM_TEXT.nl));
