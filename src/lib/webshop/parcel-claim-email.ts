@@ -160,7 +160,8 @@ export const trackStep = (s: { state: TrackState; at: string }) => ({ label: TRA
 export const trackLine = (t: ClaimView["track"]) => [TRACK_LABEL[t.state], t.deliveredTo && DELIVERED_TO[t.deliveredTo], t.at && stamp(t.at)].filter(Boolean).join(", ");
 
 export function addressSummary(a: ClaimView["addressCheck"]): { ok: boolean; title: string; lines: string[] } {
-  const diff = a.fields.map((f) => `${FIELD[f.field]}: ingevuld "${f.given}", in de bestelling "${f.order}"`);
+  const show = (v: string) => (v === "(leeg)" ? "niets" : `"${v}"`);
+  const diff = a.fields.map((f) => `${FIELD[f.field]}: ingevuld ${show(f.given)}, in de bestelling ${show(f.order)}`);
   if (a.verdict === "MATCH") return { ok: true, title: "Het ingevulde adres is gelijk aan de bestelling", lines: [] };
   if (a.verdict === "MINOR") return { ok: true, title: "Zelfde adres, met een klein verschil", lines: diff };
   if (a.verdict === "NO_ADDRESS") return { ok: false, title: "De bestelling heeft geen verzendadres om mee te vergelijken", lines: [] };

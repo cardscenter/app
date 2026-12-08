@@ -178,6 +178,9 @@ export function splitStreet(address1?: string | null, address2?: string | null):
   if (year) return { street: year[1], houseNumber: year[2], addition: [year[3], b].filter(Boolean).join(" ") };
   const p = parse(a);
   if (p) return { ...p, addition: [p.addition, b].filter(Boolean).join(" ") };
+  // "Kerkstraat 9 Achterhuis": een los woord achter het enige getal
+  const w = /^(\D+?)[\s,]+(\d{1,5})[\s,]+(\D{1,40})$/.exec(a);
+  if (w) return { street: w[1], houseNumber: w[2], addition: [w[3], b].filter(Boolean).join(" ") };
   const n = /^(\d{1,5})\s*[-/]?\s*(.{0,10})$/.exec(b);
   return n ? { street: a, houseNumber: n[1], addition: n[2].trim() } : { street: a, houseNumber: "", addition: b };
 }
@@ -216,11 +219,14 @@ function diff(c: ClaimAddress, o: OrderAddress): AddressCheck["fields"] {
 }
 
 const HARD: AddressField[] = ["country", "postalCode", "houseNumber", "addition"];
+/** Een weggelaten omschrijving ("Achterhuis", een bedrijfsnaam) is geen ander adres; een weggelaten "a" of "bus 3" kan dat wel zijn. */
+const onlyWords = (f: AddressCheck["fields"][number]) => f.field === "addition" && [f.given, f.order].includes("(leeg)") && /^\D*$/.test(f.given + f.order) && normAddition((f.given + f.order).replace("(leeg)", "")).length > 4;
+const isHard = (f: AddressCheck["fields"][number]) => HARD.includes(f.field) && !onlyWords(f);
 
 export function compareAddress(c: ClaimAddress, shipping: OrderAddress | null, billing?: OrderAddress | null): AddressCheck {
   if (!shipping?.address1) return { verdict: "NO_ADDRESS", fields: [], billingMatches: false };
-  const fields = diff(c, shipping), hard = fields.some((f) => HARD.includes(f.field));
-  const billingMatches = hard && Boolean(billing?.address1) && !diff(c, billing!).some((f) => HARD.includes(f.field));
+  const fields = diff(c, shipping), hard = fields.some(isHard);
+  const billingMatches = hard && Boolean(billing?.address1) && !diff(c, billing!).some(isHard);
   return { verdict: !fields.length ? "MATCH" : hard ? "DIFFERENT" : "MINOR", fields, billingMatches };
 }
 

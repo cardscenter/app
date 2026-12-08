@@ -91,6 +91,13 @@ describe("adresvergelijking", () => {
   it("ziet dat het wel het factuuradres is, en een order zonder adres", () => {
     expect(compareAddress(given, { ...order, address1: "Elders 1", zip: "9999 ZZ" }, order)).toMatchObject({ verdict: "DIFFERENT", billingMatches: true });
     expect(compareAddress(given, null).verdict).toBe("NO_ADDRESS");
+    // een omschrijving achter het nummer of op regel 2: weglaten is een klein verschil, een ander nummer niet
+    expect(splitStreet("Kerkstraat 9 Achterhuis")).toEqual({ street: "Kerkstraat", houseNumber: "9", addition: "Achterhuis" });
+    const back = { ...order, address1: "Kerkstraat 9 Achterhuis", address2: null }, at = { ...given, street: "Kerkstraat", houseNumber: "9", addition: "" };
+    expect(compareAddress({ ...at, addition: "achterhuis" }, back).verdict).toBe("MATCH");
+    expect(compareAddress(at, back).verdict).toBe("MINOR");
+    expect(compareAddress({ ...at, houseNumber: "8" }, back).verdict).toBe("DIFFERENT");
+    expect(compareAddress({ ...given, addition: "" }, order).verdict).toBe("DIFFERENT");
   });
 });
 
