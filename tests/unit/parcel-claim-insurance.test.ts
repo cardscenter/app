@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { addWorkdays, contentValueOf, dutchHolidays, isInsured, isWorkday, refundAfter } from "@/lib/webshop/parcel-claim-core";
+import { addWorkdays, contentValueOf, dutchHolidays, isInsured, isWorkday, refundAfter, xcoverClaimBefore } from "@/lib/webshop/parcel-claim-core";
 import { deadlineText, insuranceText } from "@/lib/webshop/parcel-claim-email";
 import { claimNarrative } from "@/lib/webshop/parcel-claim-dossier";
 import { claimView } from "@/lib/webshop/parcel-claim";
@@ -41,6 +41,18 @@ describe("wachttijd en verzekering", () => {
     expect(insuranceText(22.47).insured).toBe(false);
     expect(insuranceText(45).text).toContain("rechtstreeks bij XCover");
     expect(insuranceText(null).insured).toBe(false);
+  });
+  it("rekent de termijn van XCover: 10 dagen na de bezorgscan, alleen bij bezorgd maar niet ontvangen", () => {
+    const scan = new Date("2026-12-05T13:00:00Z");
+    expect(xcoverClaimBefore({ kind: "NOT_RECEIVED", deliveredAt: scan })?.toISOString()).toBe("2026-12-15T13:00:00.000Z");
+    expect(xcoverClaimBefore({ kind: "NOT_RECEIVED", deliveredAt: null })).toBeNull();
+    expect(xcoverClaimBefore({ kind: "DAMAGED", deliveredAt: scan })).toBeNull();
+    const track = { state: "DELIVERED", at: scan.toISOString(), deliveredTo: "mailbox", deliveredAt: scan.toISOString(), steps: [] } as never;
+    const open = insuranceText(45, { kind: "NOT_RECEIVED", deliveredAt: null, track }, new Date("2026-12-10T10:00:00Z"));
+    expect(open.late).toBe(false);
+    expect(open.text).toContain("Uiterlijk indienen");
+    expect(insuranceText(45, { kind: "NOT_RECEIVED", deliveredAt: null, track }, new Date("2026-12-16T10:00:00Z")).late).toBe(true);
+    expect(insuranceText(20, { kind: "NOT_RECEIVED", deliveredAt: null, track }).claimBefore).toBeNull();
   });
   it("noemt in het admin panel de datum tot wanneer we wachten", () => {
     const text = deadlineText({ kind: "NOT_RECEIVED", parcelType: "MAILBOX", shippedAt: at("2026-12-03"), deliveredAt: null, createdAt: at("2026-12-10") });

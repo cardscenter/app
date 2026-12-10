@@ -5,6 +5,8 @@ description: Dient een verzekeringsclaim in bij XCover voor een pakketmelding ui
 
 # Claim indienen bij XCover
 
+**TERMIJN (belangrijkst):** bij "bezorgd maar niet ontvangen" moet de claim binnen **10 dagen na de bezorgscan** bij XCover binnen zijn, anders wijst XCover hem af (claim DR48D-D86CF-INS, nov 2026: bezorgd 28 okt, ingediend 9 nov, afgewezen). Dien een verzekerde claim dus meteen in, niet pas na onze 10 werkdagen wachttijd voor de klant. Het admin panel toont de uiterste datum.
+
 **Waarom rechtstreeks bij XCover:** zendingen met een inhoud vanaf €30 zijn verzekerd via Sendcloud Shipment Protection, en dat is XCover (Cover Genius). Via Sendcloud kan het niet voor brievenbuspakjes ("de vervoerder doet geen onderzoek"), dus we dienen in op https://www.xcover.com/account. De klant hoort niet of een zending verzekerd is; hij krijgt na de wachttijd (10 werkdagen bij een brievenbuspakje) het bedrag van ons. De claim is voor de winkel zelf. Duikt het pakket alsnog op, dan trekken we de claim in.
 
 **Invoer:** een kenmerk zoals `PM-HNYHTY`. Met `status` erachter (`/xcover-claim PM-HNYHTY status`): alleen de stand bij XCover nakijken en in het admin panel bijwerken (stap 8).
@@ -28,18 +30,29 @@ description: Dient een verzekeringsclaim in bij XCover voor een pakketmelding ui
    - `claim.json` alle gegevens (zending, tracking, waarde, ontvanger, wat er gebeurd is);
    - `claimtekst.txt` de omschrijving in het Nederlands en Engels.
    Lees `claim.json` en `claimtekst.txt` voordat je verder gaat.
-4. **XCover openen.** Nieuw tabblad: https://www.xcover.com/account. Niet ingelogd: vraag Youri in te loggen. Zoek de polis van deze zending (op trackingcode, ordernummer of datum; de polis is via Sendcloud aangemaakt bij het label).
-5. **Claim invullen** met de gegevens uit `claim.json`:
-   - soort schade: niet ontvangen / zoekgeraakt / beschadigd / ontbrekende inhoud (`kind`);
-   - datum van het voorval: de bezorgdatum uit de tracking, anders de datum van de melding;
-   - bedrag: `value.claimed` (anders `value.contents`), in euro, zonder verzendkosten;
-   - omschrijving: de Engelse tekst uit `claimtekst.txt` (de Nederlandse als het formulier Nederlands is);
-   - bijlagen: eerst de verklaring, dan het orderoverzicht, dan de foto's.
-   **Uploaden:** probeer het bestand met de browsertool in het uploadveld te zetten. Lukt dat niet, zeg Youri precies welk bestand in welk veld moet (met het volledige pad) en wacht tot hij het gekozen heeft.
+4. **XCover openen.** Nieuw tabblad: https://www.xcover.com/account (wordt `/nl/account`; laden duurt 5 à 10 s, wacht tot de titel "Uw account" is). Niet ingelogd: vraag Youri in te loggen. **Polis vinden: zet de PostNL-trackingcode in de zoekbalk "Traceer- of referentienummer"** rechtsboven (tip van Youri). In de lijst heet een polis "Verzend Bescherming" met een nummer `XXXXX-XXXXX-INS`; uitgeklapt staat er "Bestelling #<trackingcode>", gedekt bedrag en de knop **Een claim indienen**.
+5. **Claim invullen** (Nederlandstalig formulier). "Een claim indienen" opent `/nl/claims/?bookingID=<polis>`, dan **Begin met het indienen van een nieuwe claim**, dan "Hoe kunnen we helpen?" = **Ik wil graag een claim indienen** + Volgende. De vragen, met wat Youri eerder antwoordde (claim 7RZ78-7SEHU-INS, 7 dec 2026, niet ontvangen brievenbuspakket):
+   - Categorie van het item: **Gaming en kaarten**
+   - Geeft de status van de vervoerder aan dat het pakket is afgeleverd? Ja/Nee (volgens de tracking in `claim.json`)
+   - Waarom werd het pakket niet ontvangen? (keuze; toen: "De trackinginformatie lijkt onjuist en het pakket is nooit bezorgd.")
+   - Akkoord met de fraudeverklaring (aanvinken alleen na akkoord Youri bij stap 6)
+   - Aanvrager: voornaam **Cards**, achternaam **Center**, e-mail = het winkeladres dat XCover al kent (laten staan)
+   - Vertel ons wat er gebeurd is: de Nederlandse tekst uit `claimtekst.txt` (kort is ook goed)
+   - Hoeveel pakketten: Eén pakket; valuta EUR
+   - Wanneer vond het plaats? de bezorgdatum uit de tracking, anders de datum van de melding
+   - Onderzoek gestart met PostNL of Sendcloud? Nee (brievenbuspakje)
+   - Andere vervoerder dan PostNL? Nee
+   - "Welke valuta?" met een bedrag (toen €4,00): waarschijnlijk de verzendkosten; vraag Youri bij twijfel
+   - Betaald voor terugsturen/opnieuw verzenden? Nee
+   - Hoe verkocht? **Mijn eigen online winkel**; betaalmethode van de bestelling (Shopify); link: **cards-center.nl**
+   - Bedrag van de schade: `value.claimed` (anders `value.contents`), zonder verzendkosten, als XCover erom vraagt
+   **Bewijsstukken die XCover vraagt** (bij niet ontvangen): "Factuur van de bestelling of samenvatting" = `02-orderoverzicht-*.pdf`; "Correspondentie met de klant ter bevestiging van de problemen met de pakketten" = `01-ontvangersverklaring-*.pdf`; bij schade de foto's. Bij een gewoon pakket kan XCover ook "documentatie van de vervoerder over het onderzoek" vragen.
+   **Uploaden:** zoek het `input[type=file]` met `find`/`read_page` en gebruik `file_upload` (niet op de knop klikken, dat opent een venster). De tool accepteert alleen bestanden die met de sessie gedeeld zijn; weigert hij het pad, zeg Youri dan precies welk bestand in welk veld moet (met het volledige pad) en wacht tot hij het gekozen heeft.
 6. **Controle en akkoord.** Maak een overzicht (velden + bestanden), toon dat aan Youri en wacht op "ja". Pas daarna versturen.
 7. **Vastleggen in de admin.** Noteer het claimnummer van XCover. In het admin-tabblad, blok Verzekering en claim: Stand = **Claim ingediend**, Claimnummer XCover invullen, **Claim opslaan**. Meld Youri het resultaat (gelukt of niet, met de reden).
 8. **Stand bijwerken** (bij `status` of later): kijk de claim na in XCover en zet in de admin Goedgekeurd, Uitbetaald (met het bedrag), Afgewezen of Ingetrokken.
 9. **Leren.** Schrijf na elke claim onder "Wat we weten van XCover" hieronder wat je echt tegenkwam: de knoppen en schermen in volgorde, veldnamen, wat er verplicht is, of uploaden met de browsertool werkte, en wat misging. Kort, met datum, zonder klantgegevens. Pas zo nodig de stappen hierboven aan.
 
 ## Wat we weten van XCover
-- 2026-12-11: nog geen claim ingediend; de stappen 4 en 5 zijn een eerste inschatting. De polisvoorwaarden (IPID) noemen: zo snel mogelijk melden, claims binnen 7 dagen krijgen voorrang, dekking stopt bij aflevering (na levering gestolen valt erbuiten).
+- 2026-12-11 (verkenning met Youri, niets ingediend): Youri heeft al ~25 claims gedaan (meeste afgerekend). Claimnummer heeft de vorm `XXXXX-XXXXX-CLA`, de polis `XXXXX-XXXXX-INS`; zet in het admin panel het CLA-nummer. Een claim zien: Uw claims > pijltje > "Ingediende claim bekijken" opent een tweede tabblad met alle antwoorden (handig als voorbeeld). Na indienen kan XCover per mail om ontbrekende documenten vragen ("Action Required"); die staan onder Correspondentie en je voegt ze toe met "Bestand bijwerken". Pagina's laden traag (wachten op de titel). Een claim kan na afwijzing opnieuw beoordeeld worden met nieuw bewijs.
+- Polisvoorwaarden (IPID): zo snel mogelijk melden, claims binnen 7 dagen krijgen voorrang, dekking stopt bij aflevering (na levering gestolen valt erbuiten). Bezorgd maar niet ontvangen: binnen 10 dagen na de bezorgscan.

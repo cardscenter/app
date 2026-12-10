@@ -1,7 +1,7 @@
 import "server-only";
 import { escapeHtml as esc, getAppUrl } from "@/lib/email/layout";
 import { ANTON, C, SANS, card, h2, head, p, row } from "./mail-style";
-import { claimDeadlines, isInsured, mayStillArrive, refundAfter, INSURED_FROM_EUR, type AddressField, type TrackState } from "./parcel-claim-core";
+import { claimDeadlines, isInsured, xcoverClaimBefore, mayStillArrive, refundAfter, INSURED_FROM_EUR, type AddressField, type TrackState } from "./parcel-claim-core";
 import type { ClaimView } from "./parcel-claim";
 import { CLAIM_TEXT, mayStillArriveText, type ClaimLocale } from "./parcel-claim-text";
 import { shopifyDomain } from "./shopify-admin";
@@ -185,7 +185,14 @@ export function deadlineText(c: Pick<ClaimView, "kind" | "parcelType" | "shipped
 
 const euro = (n: number) => new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" }).format(n);
 /** Alleen voor de winkel: de klant hoeft niet te weten of een zending verzekerd is. */
-export function insuranceText(value: number | null | undefined): { insured: boolean; text: string } {
+export function insuranceText(value: number | null | undefined, c?: Pick<ClaimView, "kind" | "deliveredAt" | "track">, now = new Date()): { insured: boolean; text: string; claimBefore: Date | null; late: boolean } {
+  const delivered = c ? c.deliveredAt ?? (c.track.deliveredAt ? new Date(c.track.deliveredAt) : null) : null;
+  const claimBefore = c ? xcoverClaimBefore({ kind: c.kind, deliveredAt: delivered }) : null, late = Boolean(claimBefore && claimBefore < now);
+  const base = insuranceBase(value);
+  if (!base.insured || !claimBefore) return { ...base, claimBefore: null, late: false };
+  return { ...base, claimBefore, late, text: `${base.text} ${late ? `Let op: de termijn bij XCover (10 dagen na de bezorgscan) liep af op ${stamp(claimBefore)}; XCover wijst een latere claim af.` : `Uiterlijk indienen: ${stamp(claimBefore)} (10 dagen na de bezorgscan). Wacht daarvoor niet op onze 10 werkdagen voor de klant.`}` };
+}
+function insuranceBase(value: number | null | undefined): { insured: boolean; text: string } {
   if (value == null) return { insured: false, text: "Waarde van de inhoud niet bekend: kijk in Shopify of de zending verzekerd is." };
   if (!isInsured(value)) return { insured: false, text: `Inhoud ${euro(value)}: niet verzekerd (pas vanaf ${euro(INSURED_FROM_EUR)}).` };
   return { insured: true, text: `Inhoud ${euro(value)}: verzekerd bij XCover. Dien de claim zo snel mogelijk in, rechtstreeks bij XCover en niet via Sendcloud. Duikt het pakket toch op, trek de claim dan in.` };
@@ -202,7 +209,7 @@ const note = (good: boolean | null, s: string) =>
   `<p style="margin:0 0 12px; background:${good === null ? C.blueLight : good ? C.green : PINK}; color:${good === null ? C.blueInk : good ? C.greenInk : PINK_INK}; border-radius:10px; padding:12px 14px; font-family:${SANS}; font-size:14px; line-height:1.5;">${s}</p>`;
 
 export function renderClaimShopEmail(c: ClaimView, photoCount: number) {
-  const nl = CLAIM_TEXT.nl, a = addressSummary(c.addressCheck), deadline = deadlineText(c), title = nl.kind[c.kind], ins = c.kind === "WRONG_ITEM" ? null : insuranceText(c.contentValue);
+  const nl = CLAIM_TEXT.nl, a = addressSummary(c.addressCheck), deadline = deadlineText(c), title = nl.kind[c.kind], ins = c.kind === "WRONG_ITEM" ? null : insuranceText(c.contentValue, c);
   const info: [string, string | null | undefined, string?][] = [
     ["Kenmerk", c.reference], ["Bestelling", c.orderName, shopifyOrderUrl(c.orderId)], ["Besteld op", stamp(c.orderedAt)], ["Verzonden op", c.shippedAt && stamp(c.shippedAt)],
     ["Vervoerder", c.carrierName], ["Trackingcode", c.trackingNumber ?? "Niet bekend", c.trackingUrl ?? undefined], ["Soort zending", nl.type[c.parcelType]], ["Status", trackLine(c.track)],

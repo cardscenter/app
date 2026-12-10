@@ -325,6 +325,10 @@ export function addWorkdays(from: Date, n: number): Date {
 /** Vanaf deze dag vergoedt de winkel een niet ontvangen brievenbuspakje dat niet meer is opgedoken. Null bij andere meldingen. */
 export const refundAfter = (x: { kind: ClaimKind; type: ParcelType; createdAt: Date }) =>
   mayStillArrive(x.kind) && x.type === "MAILBOX" ? addWorkdays(x.createdAt, REFUND_WAIT_WORKDAYS) : null;
+/** XCover: bij "bezorgd maar niet ontvangen" moet de claim binnen 10 dagen na de bezorgscan binnen zijn, anders wijst XCover hem af (gezien bij een afgewezen claim, 2026-11). */
+export const XCOVER_DELIVERED_CLAIM_DAYS = 10;
+export const xcoverClaimBefore = (x: { kind: ClaimKind; deliveredAt: Date | null }) =>
+  x.kind === "NOT_RECEIVED" && x.deliveredAt ? new Date(x.deliveredAt.getTime() + XCOVER_DELIVERED_CLAIM_DAYS * 864e5) : null;
 export const isInsured = (value: number | null | undefined) => value != null && value >= INSURED_FROM_EUR;
 /** Waarde van de inhoud in euro (stukprijs na kortingen x aantal), afgerond op centen. Null als een prijs onbekend is. */
 export function contentValueOf(items: { qty: number; price?: number | null }[]): number | null {

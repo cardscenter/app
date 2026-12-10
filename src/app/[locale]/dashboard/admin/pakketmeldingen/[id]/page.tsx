@@ -41,7 +41,7 @@ export default async function AdminParcelClaimPage({ params }: { params: Promise
   const row = await prisma.parcelClaim.findUnique({ where: { id: (await params).id }, include: { files: { orderBy: { createdAt: "asc" } } } });
   if (!row) notFound();
   const c = claimView(row), nl = CLAIM_TEXT.nl, s = CLAIM_STATUS[c.status], address = addressSummary(c.addressCheck), deadline = c.closedAt ? null : deadlineText(c);
-  const showInsurance = !c.purgedAt && c.kind !== "WRONG_ITEM", ins = showInsurance ? insuranceText(await ensureContentValue(row)) : null, insState = c.insuranceStatus ? INSURANCE_STATUS[c.insuranceStatus] : null;
+  const showInsurance = !c.purgedAt && c.kind !== "WRONG_ITEM", ins = showInsurance ? insuranceText(await ensureContentValue(row), c) : null, insState = c.insuranceStatus ? INSURANCE_STATUS[c.insuranceStatus] : null;
   const pdf = row.files.find((f) => f.kind === "PDF"), photos = row.files.filter((f) => f.kind !== "PDF"), fileUrl = (id: string) => `/api/admin/parcel-claims/files/${id}`;
 
   return (
@@ -60,6 +60,7 @@ export default async function AdminParcelClaimPage({ params }: { params: Promise
           {!c.shopMailedAt && <Callout tone="yellow" icon={MailWarning} title="Jullie eigen mail over deze melding is mislukt">Alles staat wel op deze pagina.</Callout>}
           <Callout tone={address.ok ? "green" : "pink"} icon={MapPin} title={address.title}>{address.lines.length > 0 && address.lines.map((l) => <p key={l}>{l}</p>)}</Callout>
           {deadline && <Callout tone="blue" icon={CalendarClock} title={deadline} />}
+          {ins?.claimBefore && !c.insuranceStatus && <Callout tone={ins.late ? "pink" : "yellow"} icon={CalendarClock} title={ins.late ? `De termijn bij XCover liep af op ${fmt(ins.claimBefore)}` : `Verzekerd: dien de claim bij XCover in vóór ${fmt(ins.claimBefore)}`} />}
         </div>
       )}
 
