@@ -7,3 +7,11 @@ export const CLAIM_STATUS: Record<string, { label: string; tone: StatusTone }> =
   RESOLVED: { label: "Opgelost", tone: "success" },
   REJECTED: { label: "Afgewezen", tone: "neutral" },
 };
+
+export const INSURANCE_STATUS: Record<string, { label: string; tone: StatusTone }> = {
+  FILED: { label: "Claim ingediend", tone: "info" },
+  APPROVED: { label: "Goedgekeurd", tone: "success" },
+  PAID: { label: "Uitbetaald", tone: "success" },
+  REJECTED: { label: "Afgewezen door XCover", tone: "warning" },
+  WITHDRAWN: { label: "Ingetrokken", tone: "neutral" },
+};

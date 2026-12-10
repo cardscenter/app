@@ -1,19 +1,19 @@
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
-import { CalendarClock, Check, ExternalLink, FileText, MapPin, MailWarning, PackageCheck } from "lucide-react";
+import { CalendarClock, Check, Download, ExternalLink, FileText, MapPin, MailWarning, PackageCheck } from "lucide-react";
 import { requireAdminPage } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
-import { claimView } from "@/lib/webshop/parcel-claim";
-import { CLAIM_STATUSES, type PhotoKind } from "@/lib/webshop/parcel-claim-core";
-import { addressSummary, claimAddress, deadlineText, shopifyOrderUrl, trackLine, trackStep } from "@/lib/webshop/parcel-claim-email";
+import { claimView, ensureContentValue } from "@/lib/webshop/parcel-claim";
+import { CLAIM_STATUSES, INSURANCE_STATUSES, type PhotoKind } from "@/lib/webshop/parcel-claim-core";
+import { addressSummary, claimAddress, deadlineText, insuranceText, shopifyOrderUrl, trackLine, trackStep } from "@/lib/webshop/parcel-claim-email";
 import { CLAIM_TEXT } from "@/lib/webshop/parcel-claim-text";
-import { ParcelClaimForm, RefreshTrackingButton, ResendMailButton } from "@/components/admin/parcel-claim-form";
-import { CLAIM_STATUS } from "@/components/admin/parcel-claim-status";
+import { CopyCommandButton, InsuranceClaimForm, ParcelClaimForm, RefreshTrackingButton, ResendMailButton } from "@/components/admin/parcel-claim-form";
+import { CLAIM_STATUS, INSURANCE_STATUS } from "@/components/admin/parcel-claim-status";
 import { Callout } from "@/components/dashboard/ui/callout";
 import { DashboardPageHeader } from "@/components/dashboard/ui/page-header";
 import { DashboardSection } from "@/components/dashboard/ui/section";
 import { StatusBadge } from "@/components/dashboard/ui/status-badge";
-import { PILL_BTN } from "@/components/ploy/tile-styles";
+import { PILL_BTN, PILL_BTN_SM } from "@/components/ploy/tile-styles";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +41,7 @@ export default async function AdminParcelClaimPage({ params }: { params: Promise
   const row = await prisma.parcelClaim.findUnique({ where: { id: (await params).id }, include: { files: { orderBy: { createdAt: "asc" } } } });
   if (!row) notFound();
   const c = claimView(row), nl = CLAIM_TEXT.nl, s = CLAIM_STATUS[c.status], address = addressSummary(c.addressCheck), deadline = c.closedAt ? null : deadlineText(c);
+  const showInsurance = !c.purgedAt && c.kind !== "WRONG_ITEM", ins = showInsurance ? insuranceText(await ensureContentValue(row)) : null, insState = c.insuranceStatus ? INSURANCE_STATUS[c.insuranceStatus] : null;
   const pdf = row.files.find((f) => f.kind === "PDF"), photos = row.files.filter((f) => f.kind !== "PDF"), fileUrl = (id: string) => `/api/admin/parcel-claims/files/${id}`;
 
   return (
@@ -116,9 +117,28 @@ export default async function AdminParcelClaimPage({ params }: { params: Promise
         </div>
 
         {!c.purgedAt && (
-          <DashboardSection title="Afhandelen">
-            <ParcelClaimForm id={c.id} status={c.status} note={c.internalNote ?? ""} language={LANGUAGE[c.locale]} statuses={CLAIM_STATUSES.map((v) => ({ value: v, label: CLAIM_STATUS[v].label }))} />
-          </DashboardSection>
+          <div className="space-y-6">
+            <DashboardSection title="Afhandelen">
+              <ParcelClaimForm id={c.id} status={c.status} note={c.internalNote ?? ""} language={LANGUAGE[c.locale]} statuses={CLAIM_STATUSES.map((v) => ({ value: v, label: CLAIM_STATUS[v].label }))} />
+            </DashboardSection>
+            {ins && (
+              <DashboardSection title="Verzekering en claim" action={insState ? <StatusBadge tone={insState.tone}>{insState.label}</StatusBadge> : undefined}>
+                <p className="text-sm text-foreground/80">{ins.text}</p>
+                {(ins.insured || c.insuranceStatus) && (
+                  <div className="mt-4 space-y-4">
+                    <p className="text-sm text-muted-foreground">Het dossier bevat de verklaring, een orderoverzicht, de foto&apos;s en de claimtekst. Plak je de opdracht in Claude Code, dan dient Claude de claim in via je browser en zet het claimnummer hier.</p>
+                    <div className="flex flex-wrap gap-2">
+                      <a href={`/api/admin/parcel-claims/${c.id}/dossier`} className={PILL_BTN_SM}><Download className="size-3.5" /> Claimdossier</a>
+                      <a href="https://www.xcover.com/account" target="_blank" rel="noopener noreferrer" className={PILL_BTN_SM}><ExternalLink className="size-3.5" /> XCover openen</a>
+                      <CopyCommandButton command={`/xcover-claim ${c.reference}`} />
+                    </div>
+                    {c.insuranceFiledAt && <p className="text-xs text-muted-foreground">Ingediend op {fmt(c.insuranceFiledAt)}</p>}
+                    <InsuranceClaimForm id={c.id} status={c.insuranceStatus} claimRef={c.insuranceRef ?? ""} paid={c.insurancePaid} statuses={INSURANCE_STATUSES.map((v) => ({ value: v, label: INSURANCE_STATUS[v].label }))} />
+                  </div>
+                )}
+              </DashboardSection>
+            )}
+          </div>
         )}
       </div>
     </div>

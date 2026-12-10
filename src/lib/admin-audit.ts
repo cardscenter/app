@@ -90,7 +90,8 @@ export type AdminAction =
   | "DELETE_MARGIN_PURCHASE"
   // Pakketmeldingen webshop (2026-12-09)
   | "UPDATE_PARCEL_CLAIM"
-  | "MAIL_PARCEL_CLAIM";
+  | "MAIL_PARCEL_CLAIM"
+  | "UPDATE_PARCEL_CLAIM_INSURANCE";
 
 export type AdminTargetType =
   | "USER"

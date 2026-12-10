@@ -90,6 +90,15 @@ function wrap(font: PDFFont, s: string, size: number, width: number): string[] {
   return out;
 }
 
+/** Letters en logo voor andere PDF's bij een melding (orderoverzicht in het claimdossier). */
+export async function embedClaimAssets(doc: PDFDocument) {
+  const a = await loadAssets();
+  doc.registerFontkit(fontkit);
+  const [regular, bold, anton] = await Promise.all([a.regular, a.bold, a.anton].map((f) => doc.embedFont(f, { subset: true })));
+  return { regular, bold, anton, logo: await doc.embedPng(a.logo) };
+}
+export { printable as printablePdfText, wrap as wrapPdfText };
+
 export async function renderClaimPdf(d: ClaimPdfData): Promise<Uint8Array> {
   const a = await loadAssets(), doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);

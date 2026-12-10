@@ -1,7 +1,7 @@
 import "server-only";
 import { escapeHtml as esc, getAppUrl } from "@/lib/email/layout";
 import { ANTON, C, SANS, card, h2, head, p, row } from "./mail-style";
-import { claimDeadlines, mayStillArrive, type AddressField, type TrackState } from "./parcel-claim-core";
+import { claimDeadlines, isInsured, mayStillArrive, refundAfter, INSURED_FROM_EUR, type AddressField, type TrackState } from "./parcel-claim-core";
 import type { ClaimView } from "./parcel-claim";
 import { CLAIM_TEXT, mayStillArriveText, type ClaimLocale } from "./parcel-claim-text";
 import { shopifyDomain } from "./shopify-admin";
@@ -26,7 +26,7 @@ const T = {
     ref: "Jouw kenmerk", order: "Bestelling", track: "Trackingcode", what: "Melding", items: "Artikelen",
     still: "Je pakket kan nog komen", stillText: "Is het er toch? Laat het ons dan weten met deze knop, dan sluiten we je melding.", button: "Toch ontvangen",
     next: "Zo gaat het verder",
-    mailbox: "Voor een brievenbuspakje kan de vervoerder geen onderzoek doen. Daarom beoordelen we je melding zelf, met je ondertekende verklaring en de trackinggegevens.",
+    mailbox: (until: string, carrier: string) => `Een brievenbuspakje duikt soms pas later op, bijvoorbeeld bij de buren of na een vertraging bij ${carrier}. Daarom wachten we tot en met ${until}. Is je pakket er dan nog niet, dan maken we het bedrag aan je over en mailen we je.`,
     parcel: "We bekijken je melding en de trackinggegevens. Als afzender kunnen wij de vervoerder een onderzoek laten starten.",
     contents: "We bekijken je melding, je foto's en je verklaring.",
     missing: "We controleren aan de hand van onze voorraad of het artikel niet is meegestuurd.",
@@ -45,7 +45,7 @@ const T = {
     ref: "Your reference", order: "Order", track: "Tracking code", what: "Report", items: "Items",
     still: "Your parcel may still arrive", stillText: "Has it arrived after all? Let us know with this button and we will close your report.", button: "I received it",
     next: "What happens next",
-    mailbox: "The carrier cannot investigate a letterbox parcel. That is why we assess your report ourselves, using your signed statement and the tracking details.",
+    mailbox: (until: string, carrier: string) => `A letterbox parcel sometimes turns up later, for example at the neighbours or after a delay at ${carrier}. That is why we wait until ${until} inclusive. If your parcel has still not arrived by then, we will transfer the amount to you and email you.`,
     parcel: "We will look at your report and the tracking details. As the sender, we can ask the carrier to start an investigation.",
     contents: "We will look at your report, your photos and your statement.",
     missing: "We will check our stock to see whether the item was left out.",
@@ -64,7 +64,7 @@ const T = {
     ref: "Deine Meldungsnummer", order: "Bestellung", track: "Sendungsnummer", what: "Meldung", items: "Artikel",
     still: "Dein Paket kann noch ankommen", stillText: "Ist es doch da? Sag uns mit diesem Button Bescheid, dann schließen wir deine Meldung.", button: "Doch erhalten",
     next: "So geht es weiter",
-    mailbox: "Bei einem Briefkastenpäckchen kann der Versanddienst nicht nachforschen. Deshalb prüfen wir deine Meldung selbst, mit deiner unterschriebenen Erklärung und den Sendungsdaten.",
+    mailbox: (until: string, carrier: string) => `Ein Briefkastenpäckchen taucht manchmal erst später auf, zum Beispiel bei den Nachbarn oder nach einer Verzögerung bei ${carrier}. Deshalb warten wir bis einschließlich ${until}. Ist dein Paket dann noch nicht da, überweisen wir dir den Betrag und schicken dir eine E-Mail.`,
     parcel: "Wir prüfen deine Meldung und die Sendungsdaten. Als Absender können wir beim Versanddienst eine Nachforschung starten lassen.",
     contents: "Wir prüfen deine Meldung, deine Fotos und deine Erklärung.",
     missing: "Wir prüfen anhand unseres Lagerbestands, ob der Artikel nicht mitgeschickt wurde.",
@@ -118,7 +118,8 @@ function nextSteps(c: ClaimView): string[] {
   if (c.kind === "WRONG_ITEM") return [t.wrong];
   if (c.kind === "MISSING") return [t.missing, t.attached];
   if (!mayStillArrive(c.kind)) return [t.contents, t.keep, t.attached];
-  return [c.parcelType === "MAILBOX" ? t.mailbox : t.parcel, t.attached];
+  const until = refundAfter({ kind: c.kind, type: c.parcelType, createdAt: c.createdAt });
+  return [until ? t.mailbox(day(until, c.locale), c.carrierName) : t.parcel, t.attached];
 }
 
 /** `receivedUrl` alleen bij een pakket dat nog kan aankomen; dan staat die melding ook altijd in de mail (wens Youri). */
@@ -173,12 +174,21 @@ export function addressSummary(a: ClaimView["addressCheck"]): { ok: boolean; tit
 }
 
 /** Wat er bij de vervoerder kan en tot wanneer. */
-export function deadlineText(c: Pick<ClaimView, "kind" | "parcelType" | "shippedAt" | "deliveredAt">): string | null {
-  const d = claimDeadlines({ kind: c.kind, type: c.parcelType, shippedAt: c.shippedAt, deliveredAt: c.deliveredAt });
+export function deadlineText(c: Pick<ClaimView, "kind" | "parcelType" | "shippedAt" | "deliveredAt" | "createdAt">): string | null {
+  const d = claimDeadlines({ kind: c.kind, type: c.parcelType, shippedAt: c.shippedAt, deliveredAt: c.deliveredAt }), until = refundAfter({ kind: c.kind, type: c.parcelType, createdAt: c.createdAt });
+  if (until) return `Brievenbuspakje: de klant heeft gelezen dat we tot en met ${day(until)} wachten. Is het pakje er dan niet, dan maak je het bedrag over.`;
   if (d.noInvestigation) return "Brievenbuspakje: de vervoerder doet geen onderzoek.";
   if (d.investigationFrom) return `Onderzoek aanvragen bij de vervoerder kan vanaf ${day(d.investigationFrom)}.`;
   if (d.reportBefore) return `Meld dit uiterlijk ${day(d.reportBefore)} bij de vervoerder.`;
   return c.kind === "DAMAGED" || c.kind === "MISSING" ? "Meld dit binnen 7 dagen na bezorging bij de vervoerder. De bezorgdatum is niet bekend." : null;
+}
+
+const euro = (n: number) => new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" }).format(n);
+/** Alleen voor de winkel: de klant hoeft niet te weten of een zending verzekerd is. */
+export function insuranceText(value: number | null | undefined): { insured: boolean; text: string } {
+  if (value == null) return { insured: false, text: "Waarde van de inhoud niet bekend: kijk in Shopify of de zending verzekerd is." };
+  if (!isInsured(value)) return { insured: false, text: `Inhoud ${euro(value)}: niet verzekerd (pas vanaf ${euro(INSURED_FROM_EUR)}).` };
+  return { insured: true, text: `Inhoud ${euro(value)}: verzekerd bij XCover. Dien de claim zo snel mogelijk in, rechtstreeks bij XCover en niet via Sendcloud. Duikt het pakket toch op, trek de claim dan in.` };
 }
 
 export const shopifyOrderUrl = (orderId: string) => `https://admin.shopify.com/store/${shopifyDomain().replace(".myshopify.com", "")}/orders/${orderId}`;
@@ -192,7 +202,7 @@ const note = (good: boolean | null, s: string) =>
   `<p style="margin:0 0 12px; background:${good === null ? C.blueLight : good ? C.green : PINK}; color:${good === null ? C.blueInk : good ? C.greenInk : PINK_INK}; border-radius:10px; padding:12px 14px; font-family:${SANS}; font-size:14px; line-height:1.5;">${s}</p>`;
 
 export function renderClaimShopEmail(c: ClaimView, photoCount: number) {
-  const nl = CLAIM_TEXT.nl, a = addressSummary(c.addressCheck), deadline = deadlineText(c), title = nl.kind[c.kind];
+  const nl = CLAIM_TEXT.nl, a = addressSummary(c.addressCheck), deadline = deadlineText(c), title = nl.kind[c.kind], ins = c.kind === "WRONG_ITEM" ? null : insuranceText(c.contentValue);
   const info: [string, string | null | undefined, string?][] = [
     ["Kenmerk", c.reference], ["Bestelling", c.orderName, shopifyOrderUrl(c.orderId)], ["Besteld op", stamp(c.orderedAt)], ["Verzonden op", c.shippedAt && stamp(c.shippedAt)],
     ["Vervoerder", c.carrierName], ["Trackingcode", c.trackingNumber ?? "Niet bekend", c.trackingUrl ?? undefined], ["Soort zending", nl.type[c.parcelType]], ["Status", trackLine(c.track)],
@@ -203,12 +213,12 @@ export function renderClaimShopEmail(c: ClaimView, photoCount: number) {
   const filled = info.filter((x): x is [string, string, string?] => Boolean(x[1]));
   const warn = c.customerMailedAt ? "" : "De bevestiging aan de klant kon NIET verstuurd worden. Verstuur hem opnieuw vanuit het admin panel.";
   const inner = `${p(`${esc(c.fullName)}, bestelling ${esc(c.orderName)}. Beantwoorden gaat rechtstreeks naar de klant.`, C.ink2, 13, 14)}
-${warn ? note(false, warn) : ""}${note(a.ok, `<strong>${esc(a.title)}</strong>${a.lines.map((l) => `<br>${esc(l)}`).join("")}`)}${deadline ? note(null, esc(deadline)) : ""}
+${warn ? note(false, warn) : ""}${note(a.ok, `<strong>${esc(a.title)}</strong>${a.lines.map((l) => `<br>${esc(l)}`).join("")}`)}${deadline ? note(null, esc(deadline)) : ""}${ins ? note(ins.insured ? null : false, esc(ins.text)) : ""}
 ${rowsTable(filled.map(([k, v, url]) => [k, url ? link(url, v) : lines(v)]))}
 <p style="margin:20px 0 0;"><a href="${esc(claimAdminUrl(c.id))}" target="_blank" style="display:inline-block; padding:13px 24px; border-radius:100px; background:${C.black}; font-family:${SANS}; font-size:14px; font-weight:700; color:#ffffff;">Open in het admin panel</a></p>`;
   return {
     subject: `${a.ok ? "" : "Let op, adres: "}${title} · ${c.orderName} · ${c.reference}`, html: shopPage(title, `${c.fullName}, ${c.orderName}`, inner),
-    text: [title, warn, a.title, ...a.lines, deadline ?? "", "", ...filled.map(([k, v]) => `${k}: ${v}`), "", claimAdminUrl(c.id)].join("\n"),
+    text: [title, warn, a.title, ...a.lines, deadline ?? "", ins?.text ?? "", "", ...filled.map(([k, v]) => `${k}: ${v}`), "", claimAdminUrl(c.id)].join("\n"),
   };
 }
 

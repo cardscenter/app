@@ -3245,7 +3245,8 @@ model ParcelClaim {
   checks           String    @default("[]")
   statements       String    @default("[]")
   statementVersion String?
-  items            String    @default("[]") // [{ id, title, qty }]
+  items            String    @default("[]") // [{ id, title, qty, price }] (price = stukprijs na kortingen, vanaf 2026-12-11)
+  contentValue     Float?    // waarde van de hele zending in euro (artikelen na kortingen, zonder verzendkosten); vanaf 30 verzekerd bij XCover
   wasOpened        String?   // yes | no | unknown
   hasPackaging     Boolean   @default(true)
   explanation      String?
@@ -3254,6 +3255,11 @@ model ParcelClaim {
   signedAt         DateTime?
 
   internalNote     String?
+  // verzekeringsclaim bij XCover (2026-12-11), rechtstreeks ingediend (via Sendcloud kan het niet voor brievenbuspakjes)
+  insuranceStatus  String?   // FILED | APPROVED | PAID | REJECTED | WITHDRAWN
+  insuranceRef     String?   // claimnummer van XCover
+  insuranceFiledAt DateTime?
+  insurancePaid    Float?    // uitgekeerd bedrag in euro
   customerMailedAt DateTime?
   shopMailedAt     DateTime?
   receivedAt       DateTime? // klant klikte "Toch ontvangen"

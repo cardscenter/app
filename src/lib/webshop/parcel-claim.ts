@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { deletePrivateFile, getPrivateFile, putPrivateFile } from "@/lib/private-files";
 import { BULK_NOTIFY_EMAIL, BULK_SHOP_EMAIL } from "./bulk-request";
 import {
-  CLAIM_KINDS, STATEMENT_CONFLICTS, carrierFrom, compareAddress, createClaimToken, mayStillArrive, needsStatement, newReference, parcelTypeFrom, productCodeFromUrl,
+  CLAIM_KINDS, STATEMENT_CONFLICTS, carrierFrom, compareAddress, contentValueOf, createClaimToken, mayStillArrive, refundAfter, needsStatement, newReference, parcelTypeFrom, productCodeFromUrl,
   readClaimToken, requiredPhotos, statementsFor, summarizeEvents,
   type AddressCheck, type Carrier, type CheckKey, type ClaimInput, type ClaimKind, type OrderAddress, type ParcelType, type PhotoKind, type StatementKey, type TrackEvent, type TrackSummary,
 } from "./parcel-claim-core";
@@ -37,16 +37,17 @@ const ORDER_FIELDS = `
 const BY_NAME = `query ClaimOrder($q: String!) { orders(first: 3, query: $q) { nodes { ${ORDER_FIELDS} } } }`;
 const BY_ID = `query ClaimOrderById($id: ID!) { order(id: $id) { ${ORDER_FIELDS} } }`;
 const LINES = `query ClaimLines($id: ID!, $after: String) { fulfillment(id: $id) { fulfillmentLineItems(first: 100, after: $after) {
-  pageInfo { hasNextPage endCursor } nodes { quantity lineItem { id title variantTitle requiresShipping image { url } } } } } }`;
+  pageInfo { hasNextPage endCursor } nodes { quantity lineItem { id title variantTitle requiresShipping image { url } discountedUnitPriceAfterAllDiscountsSet { shopMoney { amount } } } } } } }`;
 
 interface RawOrder {
   id: string; name: string; createdAt: string; cancelledAt: string | null; email: string | null; requiresShipping: boolean; displayFulfillmentStatus: string;
   shippingAddress: OrderAddress | null; billingAddress: OrderAddress | null; shippingLines: { nodes: { title: string }[] };
   fulfillments: { id: string; status: string; createdAt: string; deliveredAt: string | null; trackingInfo: { company: string | null; number: string | null; url: string | null }[]; events: { nodes: { status: string; happenedAt: string }[] } }[];
 }
-interface RawLines { fulfillment: { fulfillmentLineItems: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: { quantity: number; lineItem: { id: string; title: string; variantTitle: string | null; requiresShipping: boolean; image: { url: string } | null } }[] } } | null }
+interface RawLines { fulfillment: { fulfillmentLineItems: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: { quantity: number; lineItem: { id: string; title: string; variantTitle: string | null; requiresShipping: boolean; image: { url: string } | null; discountedUnitPriceAfterAllDiscountsSet: { shopMoney: { amount: string } } | null } }[] } } | null }
 
-export interface ClaimItem { id: string; title: string; qty: number; image: string | null }
+/** `price` = stukprijs na kortingen in euro (null als Shopify hem niet geeft). */
+export interface ClaimItem { id: string; title: string; qty: number; image: string | null; price: number | null }
 export interface ClaimParcel {
   key: string; number: string | null; url: string | null; carrier: Carrier; carrierName: string; type: ParcelType;
   shippedAt: string; track: TrackSummary; expected: string | null; items: ClaimItem[];
@@ -56,6 +57,7 @@ export interface ClaimOrder {
   shipping: OrderAddress | null; billing: OrderAddress | null; parcels: ClaimParcel[];
 }
 
+const priceOf = (a: string | undefined) => (a != null && Number.isFinite(Number(a)) ? Number(a) : null);
 const num = (gid: string) => gid.split("/").pop()!.split("?")[0];
 // er zit een klant te wachten: hooguit drie pogingen
 const query = <T,>(q: string, v: Record<string, unknown>) => shopifyGraphql<T>(q, v, { attempts: 3 });
@@ -76,7 +78,7 @@ async function linesOf(id: string): Promise<ClaimItem[]> {
   for (let after: string | null = null, page = 0; page < 10; page++) {
     const r: RawLines = await query<RawLines>(LINES, { id, after }), c = r.fulfillment?.fulfillmentLineItems;
     for (const { quantity, lineItem: l } of c?.nodes ?? []) if (l.requiresShipping && quantity > 0) {
-      out.push({ id: num(l.id), title: [l.title, l.variantTitle !== "Default Title" && l.variantTitle].filter(Boolean).join(", "), qty: quantity, image: l.image?.url ?? null });
+      out.push({ id: num(l.id), title: [l.title, l.variantTitle !== "Default Title" && l.variantTitle].filter(Boolean).join(", "), qty: quantity, image: l.image?.url ?? null, price: priceOf(l.discountedUnitPriceAfterAllDiscountsSet?.shopMoney.amount) });
     }
     if (!c?.pageInfo.hasNextPage) break;
     after = c.pageInfo.endCursor;
@@ -122,6 +124,11 @@ async function loadClaimOrder(id: string): Promise<ClaimOrder | null> {
   return r.order ? buildOrder(r.order) : null;
 }
 
+/** Het pakket van een melding zoals het nu in Shopify staat (inhoud met prijzen). Null als het niet meer te vinden is. */
+export async function loadClaimParcel(orderId: string, parcelKey: string): Promise<ClaimParcel | null> {
+  return (await loadClaimOrder(orderId))?.parcels.find((p) => p.key === parcelKey) ?? null;
+}
+
 // ── wat de webshop te zien krijgt ──
 
 export const receivedUrl = (claimId: string) => `${getAppUrl()}/api/webshop/parcel-claim/received?t=${createClaimToken("received", { c: claimId }, RECEIVED_TTL)}`;
@@ -157,7 +164,7 @@ export async function publicClaimOrder(o: ClaimOrder, locale: ClaimLocale) {
 
 export type ClaimView = Omit<ParcelClaim, "kind" | "locale" | "carrier" | "parcelType" | "track" | "addressCheck" | "checks" | "statements" | "items"> & {
   kind: ClaimKind; locale: ClaimLocale; carrier: Carrier; parcelType: ParcelType; track: TrackSummary; addressCheck: AddressCheck;
-  checks: CheckKey[]; statements: StatementKey[]; items: { id: string; title: string; qty: number }[];
+  checks: CheckKey[]; statements: StatementKey[]; items: { id: string; title: string; qty: number; price?: number | null }[];
 };
 export function claimView(c: ParcelClaim): ClaimView {
   return {
@@ -170,7 +177,7 @@ export function claimView(c: ParcelClaim): ClaimView {
 
 export interface ClaimPhoto { kind: PhotoKind; data: Uint8Array }
 export type SubmitResult =
-  | { ok: true; reference: string; mailed: boolean; receivedUrl: string | null }
+  | { ok: true; reference: string; mailed: boolean; receivedUrl: string | null; refundAfter: string | null }
   | { ok: false; error: "expired" | "notfound" | "items" | "photos" }
   | { ok: false; error: "exists"; reference: string };
 
@@ -192,7 +199,7 @@ export async function submitClaim(d: ClaimInput, photos: ClaimPhoto[], shopBase:
   for (const i of d.items) {
     const line = parcel.items.find((x) => x.id === i.id);
     if (!line || i.qty > line.qty || items.some((x) => x.id === i.id)) return { ok: false, error: "items" };
-    items.push({ id: line.id, title: line.title, qty: i.qty });
+    items.push({ id: line.id, title: line.title, qty: i.qty, price: line.price });
   }
 
   const signed = needsStatement(d.kind), reference = newReference(), locale = claimLocale(d.locale);
@@ -219,7 +226,7 @@ export async function submitClaim(d: ClaimInput, photos: ClaimPhoto[], shopBase:
         track: JSON.stringify(parcel.track), trackCheckedAt: now, deliveredAt: parcel.track.deliveredAt ? new Date(parcel.track.deliveredAt) : null,
         email: order.email, fullName: d.fullName, street: d.street, houseNumber: d.houseNumber, addition: d.addition || null, postalCode: d.postalCode, city: d.city, country: d.country, phone: d.phone || null,
         addressCheck: JSON.stringify(compareAddress(d, order.shipping, order.billing)),
-        checks: JSON.stringify(d.checks), statements: JSON.stringify(signed ? d.statements : []), statementVersion: signed ? STATEMENT_VERSION : null, items: JSON.stringify(items),
+        checks: JSON.stringify(d.checks), statements: JSON.stringify(signed ? d.statements : []), statementVersion: signed ? STATEMENT_VERSION : null, items: JSON.stringify(items), contentValue: contentValueOf(parcel.items),
         wasOpened: d.wasOpened ?? null, hasPackaging: d.hasPackaging, explanation: d.explanation || null, receivedInstead: d.receivedInstead || null, place: signed ? d.place : null, signedAt: signed ? now : null,
         files: { create: files.map((f) => ({ kind: f.kind, key: f.key, contentType: f.contentType, size: f.data.length })) },
       },
@@ -234,7 +241,18 @@ export async function submitClaim(d: ClaimInput, photos: ClaimPhoto[], shopBase:
   // de melding staat vast: een mislukte mail is zichtbaar in admin en houdt niets tegen
   const mailed = await mailClaimCustomer(row, files);
   await mailClaimShop({ ...row, customerMailedAt: mailed ? now : null }, files);
-  return { ok: true, reference, mailed, receivedUrl: mayStillArrive(d.kind) ? receivedUrl(row.id) : null };
+  const refund = refundAfter({ kind: d.kind, type: parcel.type, createdAt: row.createdAt });
+  return { ok: true, reference, mailed, receivedUrl: mayStillArrive(d.kind) ? receivedUrl(row.id) : null, refundAfter: refund?.toISOString() ?? null };
+}
+
+/** Meldingen van voor 2026-12-11 hebben nog geen inhoudswaarde: die halen we één keer bij Shopify op. Null als dat niet lukt. */
+export async function ensureContentValue(c: Pick<ParcelClaim, "id" | "orderId" | "parcelKey" | "contentValue" | "purgedAt">): Promise<number | null> {
+  if (c.contentValue != null || c.purgedAt) return c.contentValue;
+  try {
+    const parcel = await loadClaimParcel(c.orderId, c.parcelKey), value = parcel ? contentValueOf(parcel.items) : null;
+    if (value != null) await prisma.parcelClaim.updateMany({ where: { id: c.id, contentValue: null }, data: { contentValue: value } });
+    return value;
+  } catch (err) { console.error("[parcel-claim] waarde ophalen mislukt:", c.id, (err as Error).message); return null; }
 }
 
 // ── mails ──

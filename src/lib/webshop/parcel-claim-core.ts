@@ -296,6 +296,46 @@ export function addDeliveryDays(from: Date, n: number): Date {
   return d;
 }
 
+// ── wachttijd en verzekering (besluiten Youri 2026-12-11) ──
+
+/** Een niet ontvangen brievenbuspakje kan nog opduiken, soms pas na 10 werkdagen. Daarna maakt de winkel het bedrag over. */
+export const REFUND_WAIT_WORKDAYS = 10;
+/** Zendingen met een inhoud vanaf dit bedrag zijn verzekerd bij XCover; de claim gaat rechtstreeks bij XCover, niet via Sendcloud. */
+export const INSURED_FROM_EUR = 30;
+
+const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+function easter(y: number): Date {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(Date.UTC(y, month - 1, day, 12));
+}
+/** Nederlandse feestdagen waarop PostNL niet bezorgt (Koningsdag op zondag schuift naar zaterdag, dat is geen werkdag). */
+export function dutchHolidays(y: number): Set<string> {
+  const e = easter(y), shift = (n: number) => ymd(addDays(e, n));
+  return new Set([`${y}-01-01`, `${y}-04-27`, `${y}-12-25`, `${y}-12-26`, shift(1), shift(39), shift(50), ...(y % 5 === 0 ? [`${y}-05-05`] : [])]);
+}
+export const isWorkday = (d: Date) => !["Sat", "Sun"].includes(weekday(d)) && !dutchHolidays(Number(ymd(d).slice(0, 4))).has(ymd(d));
+/** n werkdagen verder (maandag tot en met vrijdag, zonder Nederlandse feestdagen). */
+export function addWorkdays(from: Date, n: number): Date {
+  let d = from;
+  for (let left = n; left > 0;) { d = addDays(d, 1); if (isWorkday(d)) left--; }
+  return d;
+}
+/** Vanaf deze dag vergoedt de winkel een niet ontvangen brievenbuspakje dat niet meer is opgedoken. Null bij andere meldingen. */
+export const refundAfter = (x: { kind: ClaimKind; type: ParcelType; createdAt: Date }) =>
+  mayStillArrive(x.kind) && x.type === "MAILBOX" ? addWorkdays(x.createdAt, REFUND_WAIT_WORKDAYS) : null;
+export const isInsured = (value: number | null | undefined) => value != null && value >= INSURED_FROM_EUR;
+/** Waarde van de inhoud in euro (stukprijs na kortingen x aantal), afgerond op centen. Null als een prijs onbekend is. */
+export function contentValueOf(items: { qty: number; price?: number | null }[]): number | null {
+  if (!items.length || items.some((i) => i.price == null)) return null;
+  return Math.round(items.reduce((n, i) => n + i.qty * (i.price as number), 0) * 100) / 100;
+}
+
+/** Stand van de verzekeringsclaim bij XCover (rechtstreeks ingediend, niet via Sendcloud). */
+export const INSURANCE_STATUSES = ["FILED", "APPROVED", "PAID", "REJECTED", "WITHDRAWN"] as const;
+export type InsuranceStatus = (typeof INSURANCE_STATUSES)[number];
+
 export interface ClaimDeadlines { investigationFrom: Date | null; reportBefore: Date | null; noInvestigation: boolean }
 
 export function claimDeadlines(x: { kind: ClaimKind; type: ParcelType; shippedAt?: Date | null; deliveredAt?: Date | null }): ClaimDeadlines {

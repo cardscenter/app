@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/admin";
 import { logAdminAction } from "@/lib/admin-audit";
 import { refreshClaimTracking, resendClaimCustomerMail, sendClaimUpdate } from "@/lib/webshop/parcel-claim";
-import { CLAIM_STATUSES, isClosedStatus } from "@/lib/webshop/parcel-claim-core";
+import { CLAIM_STATUSES, INSURANCE_STATUSES, isClosedStatus } from "@/lib/webshop/parcel-claim-core";
 
 /** Admin: pakketmeldingen van de webshop (2026-12-09). De klant krijgt alleen mail als je zelf een bericht typt. */
 
@@ -51,6 +51,29 @@ export async function updateParcelClaim(input: unknown) {
   await logAdminAction({ adminId, action: "UPDATE_PARCEL_CLAIM", targetType: "PARCEL_CLAIM", targetId: c.id, metadata: { reference: c.reference, from: c.status, to: d.status, mailed: Boolean(d.message) && !mailError } });
   refresh();
   return mailError ? { error: "De melding is opgeslagen, maar de mail aan de klant is niet verstuurd. Probeer het opnieuw." } : { success: true as const, note };
+}
+
+const insuranceSchema = z.object({
+  id: z.string().min(1).max(50),
+  status: z.enum(INSURANCE_STATUSES).nullable(),
+  ref: z.string().trim().max(80),
+  paid: z.number().min(0).max(100_000).nullable(),
+});
+
+/** Stand van de XCover-claim vastleggen (met de hand of door de skill xcover-claim na het indienen). */
+export async function saveParcelClaimInsurance(input: unknown) {
+  const { adminId } = await requireAdmin();
+  const parsed = insuranceSchema.safeParse(input);
+  if (!parsed.success) return { error: "Ongeldige invoer" };
+  const d = parsed.data, c = await prisma.parcelClaim.findUnique({ where: { id: d.id } });
+  if (!c || c.purgedAt) return { error: "Deze melding bestaat niet meer of is al opgeruimd" };
+  await prisma.parcelClaim.update({
+    where: { id: c.id },
+    data: { insuranceStatus: d.status, insuranceRef: d.ref || null, insurancePaid: d.paid, insuranceFiledAt: d.status ? (c.insuranceFiledAt ?? new Date()) : null },
+  });
+  await logAdminAction({ adminId, action: "UPDATE_PARCEL_CLAIM_INSURANCE", targetType: "PARCEL_CLAIM", targetId: c.id, metadata: { reference: c.reference, from: c.insuranceStatus, to: d.status, ref: d.ref || null, paid: d.paid } });
+  refresh();
+  return { success: true as const };
 }
 
 export async function refreshParcelClaim(id: string) {

@@ -162,7 +162,9 @@ describe("pakketmelding webshop", () => {
     expect(toCustomer.html).not.toMatch(/adres is|factuuradres/); // de uitslag van de vergelijking is niet voor de klant
     expect(toShop.to).toBe(SHOP);
     expect(toShop.text).toContain("gelijk aan de bestelling");
-    expect(toShop.text).toContain("geen onderzoek");
+    expect(toShop.text).toContain("tot en met"); // brievenbuspakje: 10 werkdagen wachten, daarna vergoeden
+    expect(toCustomer.text).toContain("wachten we tot en met");
+    expect(toShop.text).not.toContain("geen onderzoek");
 
     expect(await submit(token)).toMatchObject({ status: 409, body: { error: "exists", reference: c.reference } });
     expect((await lookup(o)).body.order.parcels[0].open.reference).toBe(c.reference);
