@@ -42,7 +42,7 @@ description: Dient een verzekeringsclaim in bij XCover voor een pakketmelding ui
    - Wanneer vond het plaats? de bezorgdatum uit de tracking, anders de datum van de melding
    - Onderzoek gestart met PostNL of Sendcloud? Nee (brievenbuspakje)
    - Andere vervoerder dan PostNL? Nee
-   - "Welke valuta?" met een bedrag (toen €4,00): waarschijnlijk de verzendkosten; vraag Youri bij twijfel
+   - "Welke valuta?" met een bedrag = **de verzendkosten** van de zending (bevestigd door Youri; toen €4,00): neem ze uit het orderoverzicht
    - Betaald voor terugsturen/opnieuw verzenden? Nee
    - Hoe verkocht? **Mijn eigen online winkel**; betaalmethode van de bestelling (Shopify); link: **cards-center.nl**
    - Bedrag van de schade: `value.claimed` (anders `value.contents`), zonder verzendkosten, als XCover erom vraagt
